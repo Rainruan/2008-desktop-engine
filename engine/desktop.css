@@ -1,0 +1,401 @@
+/* ============================================================
+ * 桌面引擎 · 样式
+ * 只管"长什么样"：桌面外壳、窗口皮肤、任务栏、输入法、播放器控件
+ * 不含任何剧本内容
+ * ============================================================ */
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
+
+/* 成片 1440x1080（4:3）；内部按 1024x768 逻辑分辨率排版 */
+#stage {
+  position: fixed; left: 0; top: 0; width: 1440px; height: 1080px;
+  overflow: hidden; background: #000; transform-origin: 0 0;
+}
+#desk {
+  position: absolute; left: 0; top: 0; width: 1024px; height: 768px;
+  transform-origin: 0 0; overflow: hidden;
+  font: 12px/1.4 SimSun, "宋体", serif; cursor: default; user-select: none;
+}
+#wall { position: absolute; inset: 0; background: #3a6ea5 center/cover no-repeat; }
+
+/* ---------- 桌面图标 ----------
+   XP 真实行为：长标签自动换行（不横向溢出压到邻列），
+   所以这里不用 nowrap，宽度固定让文字折行。 */
+.icol { position: absolute; width: 74px; text-align: center; }
+.icol img { display: block; width: 32px; height: 32px; margin: 0 auto 3px; }
+.icol span {
+  display: block; font: 12px/1.25 SimSun, "宋体", serif; color: #fff;
+  word-break: break-all;
+  text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000,
+               0 1px 0 #000, 0 -1px 0 #000, 1px 0 0 #000, -1px 0 0 #000;
+}
+.icol.sel span { background: #0b61ff; }
+
+/* ---------- 任务栏 ---------- */
+#taskbar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 30px; z-index: 500;
+  background: linear-gradient(180deg, #5a9cf5 0%, #3d81e8 8%, #2f6fe0 50%, #245edb 88%, #1b47b0 100%);
+  border-top: 1px solid #7fb2f8;
+}
+#start {
+  position: absolute; left: 0; top: 0; width: 97px; height: 29px;
+  background: linear-gradient(180deg, #8fd96b 0%, #4fae35 12%, #3f9e2c 86%, #2c7d1b 100%);
+  border-right: 1px solid #1f5c12; border-radius: 0 13px 13px 0;
+  color: #fff; font: italic bold 15px Tahoma, SimSun; line-height: 28px; padding-left: 30px;
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,.45);
+}
+#start img { position: absolute; left: 8px; top: 6px; width: 16px; height: 16px; }
+#quick { position: absolute; left: 104px; top: 5px; display: flex; gap: 5px; align-items: center; }
+#quick img { width: 18px; height: 18px; }
+#quick .sep { width: 1px; height: 20px; background: rgba(0,0,0,.25); margin: 0 2px; }
+#tbtns { position: absolute; left: 182px; top: 4px; }
+.tbtn {
+  position: absolute; top: 0; height: 22px; width: 146px;
+  background: linear-gradient(180deg, #6aa6f5, #3f7de4);
+  border: 1px solid #1b4bb5; border-radius: 3px;
+  color: #fff; font: 12px SimSun, serif; line-height: 20px;
+  padding-left: 25px; white-space: nowrap; overflow: hidden;
+}
+.tbtn img { position: absolute; left: 4px; top: 2px; width: 16px; height: 16px; }
+.tbtn.on { background: linear-gradient(180deg, #1f52bd, #2c66d2); box-shadow: inset 1px 1px 2px rgba(0,0,0,.45); }
+#tray {
+  position: absolute; right: 0; top: 0; height: 29px; width: 118px;
+  background: linear-gradient(180deg, #2f8ae8, #1668cc); border-left: 1px solid #0f4ea6;
+  display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding-right: 7px;
+}
+#tray img { width: 15px; height: 15px; }
+#clock { color: #fff; font: 12px Tahoma, SimSun; margin-left: 3px; }
+
+/* ---------- 窗口（位置由引擎状态驱动，不写死） ---------- */
+.qwin {
+  position: absolute; left: 0; top: 0; display: none;
+  background: #c4e2f7; border: 1px solid #2a6a9e; border-radius: 6px 6px 0 0;
+  box-shadow: 2px 3px 6px rgba(0,0,0,.35); overflow: hidden;
+}
+/* XP Luna 蓝色标题栏 */
+.qwin .title-bar {
+  height: 24px; padding: 0 4px 0 6px; border-radius: 5px 5px 0 0;
+  display: flex; align-items: center; justify-content: space-between;
+  background: linear-gradient(180deg, #7fb4f2 0%, #4a8fe6 12%, #2f74dc 50%, #2a6bd6 88%, #1f55b8 100%);
+  border-bottom: 1px solid #1a4a9c;
+}
+.qwin .title-bar-text {
+  color: #fff; font: bold 12px/22px SimSun, "宋体", serif;
+  text-shadow: 1px 1px 0 rgba(0,0,0,.45);
+  white-space: nowrap; overflow: hidden;
+}
+.qwin .title-bar-controls { display: flex; gap: 2px; }
+.qwin .title-bar-controls button {
+  width: 21px; height: 21px; border-radius: 3px; border: 1px solid #fff;
+  background: linear-gradient(180deg, #f08a6a, #d9482b 55%, #b8301a);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.35);
+}
+.qwin .title-bar-controls button[aria-label="Minimize"],
+.qwin .title-bar-controls button[aria-label="Maximize"] {
+  background: linear-gradient(180deg, #9cc8f8, #4d8fe6 55%, #2f6fd0);
+}
+.qwin .window-body { margin: 0; padding: 0; background: #c4e2f7; }
+/* 非激活窗口标题栏变灰（XP 真实行为） */
+.qwin.inactive .title-bar { background: linear-gradient(180deg, #b9cfe6, #8faed0); border-bottom-color: #7f9cc0; }
+.qwin.inactive .title-bar-text { color: #eef3fa; }
+.qwin.inactive .title-bar-controls button { background: linear-gradient(180deg, #d8e2ee, #a9bcd2); border-color: #e8eef6; }
+
+/* ---------- 皮肤：OO 聊天窗（按 QQ2008 真实截图还原） ---------- */
+#ctitle { display: flex; align-items: center; font: 12px SimSun, serif; }
+#ctitle img { width: 14px; height: 14px; margin-right: 5px; }
+/* 顶部四个标签页：聊天 / 娱乐 / 应用 / 工具。当前页是白底带蓝框，与下面内容连成一片 */
+#ctabs { display: flex; align-items: flex-end; gap: 2px; padding: 3px 6px 0;
+  background: linear-gradient(180deg, #cfe7fa, #b3d8f5); border-bottom: 1px solid #7fb0d8; }
+#ctabs .tab { padding: 3px 16px 3px; font: 13px/16px SimSun, serif; color: #16406e;
+  border: 1px solid transparent; border-bottom: 0; border-radius: 3px 3px 0 0; }
+#ctabs .tab.on { background: #eaf6ff; border-color: #7fb0d8; color: #0b3c7a;
+  margin-bottom: -1px; padding-bottom: 4px; }
+#ctools { display: flex; align-items: center; gap: 12px; padding: 5px 9px;
+  background: linear-gradient(180deg, #eaf6ff, #d3e9fa); border-bottom: 1px solid #9cc4e4; }
+#ctools .tb { display: flex; align-items: center; gap: 4px; font: 12px SimSun, serif; color: #16406e; }
+#ctools .tb img { width: 26px; height: 26px; }
+#ctools .tb .caret { font-size: 8px; color: #16406e; margin-left: 1px; }
+#cmain { display: flex; gap: 4px; padding: 3px 4px 2px; background: #eaf6ff; }
+#left-col { width: 356px; display: flex; flex-direction: column; }
+#log { height: 200px; background: #fff; border: 1px solid #7f9db9; padding: 4px 6px;
+  font: 12px/1.55 SimSun, "宋体", serif; overflow: hidden; position: relative; }
+/* 聊天记录区顶部：对方头像 + 昵称 + QQ 号（真实版就在这个位置） */
+#loghead { display: flex; align-items: center; gap: 5px; padding-bottom: 3px; margin-bottom: 3px;
+  border-bottom: 1px solid #d8e6f2; }
+#loghead img { width: 20px; height: 20px; border: 1px solid #9a9a9a; }
+#loghead .hname, #loghead .hqq { color: #0000cc; }
+#loghead .hqq { color: #666; }
+.msg { margin-bottom: 5px; }
+.msg .mname { color: #0000cc; }
+.msg.me .mname { color: #008000; }
+.msg .mtime { color: #0000cc; margin-left: 6px; }
+.msg.me .mtime { color: #008000; }
+.msg .mtext { color: #000; padding-left: 14px; word-break: break-all; }
+.sysmsg { color: #8a8a8a; padding-left: 14px; margin-top: 4px; }
+#logscroll { position: absolute; right: 0; top: 0; bottom: 0; width: 15px;
+  background: #e9f2fb; border-left: 1px solid #c8dcf0; }
+#logscroll .sb { position: absolute; left: 1px; width: 13px;
+  background: linear-gradient(180deg,#b9d4f0,#9cc0e8); border: 1px solid #7ea6d4; border-radius: 2px; }
+#logscroll .up { top: 1px; height: 15px; }
+#logscroll .down { bottom: 1px; height: 15px; }
+#logscroll .thumb { top: 40px; height: 78px; }
+/* 输入区：工具栏与输入框是同一个凹槽框里的上下两段（对照真实 QQ2008 截图）
+   工具栏白底、图标之间用竖线分组；输入框是 3~4 行高的白底区域，插入符贴左上角。 */
+#inpbar { display: flex; align-items: center; height: 24px; padding: 0 1px; margin-top: 3px;
+  background: linear-gradient(180deg, #fbfdff, #edf5fc);
+  border: 1px solid #7f9db9; border-bottom: 0;
+  box-shadow: inset 0 -1px 0 #c9dcee; }
+#inpbar .icons { display: flex; align-items: center; }
+#inpbar .icons img { width: 20px; height: 20px; margin: 0 2px; }
+#inpbar .icons .sep { width: 1px; height: 16px; background: #a9c2da; margin: 0 5px; }
+#chat-input { height: 66px; background: #fff; border: 1px solid #7f9db9; border-top: 0;
+  padding: 2px 4px 3px 3px; font: 12px/19px SimSun, "宋体", serif; color: #000; }
+#inp { height: 66px; background: #fff; border: 1px solid #7f9db9; padding: 3px 5px;
+  font: 12px/19px SimSun, "宋体", serif; color: #000; position: relative; }
+.caret { display: inline-block; width: 1px; height: 14px; background: #000; vertical-align: -2px; }
+/* 聊天记录容器：正常从上往下排，最新的消息在底部。
+   内容超出时用 flex-end 让它向上溢出、被顶部裁掉 —— 等效于"滚动到底"，
+   纯 CSS 实现，不依赖任何运行时状态，保证逐帧确定性。
+   （不能用 column-reverse：那样第一条消息会被放到容器底部，消息顺序整体倒过来。）
+   #log 本身是 flex 列容器：上面 #loghead 固定高度，下面 #chat-msgs 占满剩余空间。 */
+#log { display: flex; flex-direction: column; }
+#chat-msgs { margin-right: 16px; flex: 1; min-height: 0; display: flex;
+  flex-direction: column; justify-content: flex-end; overflow: hidden; }
+#foot { display: flex; align-items: center; justify-content: space-between; padding: 1px 4px 3px; background: #c4e2f7; }
+#foot .btns { display: flex; gap: 5px; }
+/* 底栏按钮：XP 凸起小按钮（白底、蓝灰边、左上高光、右下阴影） */
+#foot button { font: 12px SimSun, serif; height: 21px; min-width: 60px; padding: 0 7px;
+  background: linear-gradient(180deg, #ffffff 0%, #f5f9fd 48%, #dfeaf6 100%);
+  border: 1px solid #7a9fc4; border-radius: 2px; color: #0b3c66;
+  box-shadow: inset 0 1px 0 #fff, inset 1px 0 0 #fff, 0 1px 1px rgba(0,0,0,.14); }
+#foot button.fn { color: #143f66; }
+#foot button.send { min-width: 62px; border-color: #3f7cbe;
+  box-shadow: inset 0 0 0 1px #ffe27a, inset 0 1px 0 #fff, 0 1px 1px rgba(0,0,0,.14); }
+#foot button.send.hit { background: linear-gradient(180deg, #cfe6f9, #a9d0f0); }
+#side { width: 186px; display: flex; flex-direction: column; gap: 4px; }
+/* 右侧形象面板撑满整列（真实版两个面板一直顶到窗口底栏） */
+#side .panel { background: #fff; border: 1px solid #7f9db9; padding: 4px 5px; font: 12px/1.5 SimSun, serif;
+  flex: 1; display: flex; flex-direction: column; }
+#side .panel h4 { font-size: 12px; font-weight: normal; color: #12406e; background: #d3e9fa;
+  border: 1px solid #9cc4e4; margin: -4px -5px 4px; padding: 2px 5px; }
+#side .panel h4 em { font-style: normal; font-weight: bold; color: #f08a00; margin-left: 4px; }
+#side .avatar { flex: 1; min-height: 76px; background: linear-gradient(180deg, #dff1ff, #bfe0f8);
+  border: 1px solid #c8dcf0; display: flex; align-items: center; justify-content: center; }
+#side .avatar img { width: 72px; height: 72px; }
+#side .row { color: #333; }
+#side .row b { font-weight: normal; color: #777; }
+
+/* ---------- 输入法 ---------- */
+#ime { position: absolute; display: none; z-index: 900; font: 12px/1.5 SimSun, "宋体", serif; }
+#ime .pybox { display: inline-block; background: #fff; border: 2px solid #000;
+  padding: 1px 5px 2px; margin-bottom: 2px; color: #000; min-width: 34px; }
+#ime .cand { display: inline-flex; align-items: center; background: #d4d0c8;
+  border: 1px solid #808080; padding: 2px 4px; }
+#ime .cand .c { padding: 0 6px 0 3px; white-space: nowrap; }
+#ime .cand .n { color: #0000c8; margin-right: 2px; }
+#ime .cand .sel { background: #000080; color: #fff; }
+#ime .cand .sel .n { color: #ffff00; }
+#ime .cand .pg { display: inline-flex; gap: 2px; margin-left: 4px; padding-left: 5px; border-left: 1px solid #808080; }
+#ime .cand .pg i { display: inline-block; width: 13px; height: 13px; border: 1px solid #808080;
+  background: #ece9d8; font: 9px/11px Tahoma; text-align: center; font-style: normal; color: #000; }
+
+/* ---------- 皮肤：IE ---------- */
+#brmenu { display: flex; gap: 14px; padding: 3px 8px; font: 12px SimSun, serif; color: #000;
+  background: #ece9d8; border-bottom: 1px solid #d8d2bd; }
+#brtools { display: flex; align-items: center; gap: 3px; padding: 3px 5px;
+  background: #ece9d8; border-bottom: 1px solid #aca899; font: 12px SimSun, serif; }
+#brtools .bt { display: flex; align-items: center; gap: 3px; padding: 2px 6px;
+  border: 1px solid transparent; border-radius: 2px; color: #000; }
+#brtools .bt i { display: inline-block; width: 16px; height: 16px; border-radius: 2px;
+  background: #6fae4a; font: bold 10px/16px Tahoma; color: #fff; text-align: center; font-style: normal; }
+#brtools .bt.off { color: #a8a8a8; }
+#brtools .bt.off i { background: #c8c8c8; }
+#brtools .gap { width: 6px; }
+#braddr { display: flex; align-items: center; gap: 5px; padding: 3px 5px;
+  background: #ece9d8; border-bottom: 1px solid #aca899; font: 12px SimSun, serif; }
+#braddr .lbl { color: #444; }
+#braddr .addr { flex: 1; background: #fff; border: 1px solid #7f9db9; padding: 2px 4px;
+  color: #000; white-space: nowrap; overflow: hidden; }
+#braddr .go { display: flex; align-items: center; gap: 3px; padding: 2px 6px;
+  border: 1px solid #aca899; border-radius: 2px; background: #f6f4ea; }
+#braddr .go i { display: inline-block; width: 14px; height: 14px; border-radius: 2px;
+  background: #3f8fd8; font: bold 9px/14px Tahoma; color: #fff; text-align: center; font-style: normal; }
+#brpage { height: 252px; background: #fff; overflow: hidden; position: relative; }
+.pg { display: none; padding: 7px 12px; font: 12px/1.6 SimSun, serif; }
+.pg h2 { font-size: 19px; color: #c00; font-weight: bold; margin: 0 0 1px; font-family: SimSun, serif; }
+.pg h3 { font-size: 14px; color: #0000cc; font-weight: normal; margin: 0 0 3px; font-family: SimSun, serif; }
+.pg .meta { color: #666; margin-bottom: 5px; }
+.pg .para { color: #000; margin-bottom: 2px; }
+.pg a { color: #0000cc; text-decoration: underline; cursor: pointer; }
+.pg a:visited { color: #800080; }
+.pg .titleline { color: #000; margin-bottom: 2px; }
+.pg .titleline b { color: #c00; font-weight: normal; margin-right: 6px; }
+.pg hr { border: 0; border-top: 1px dashed #b8b8b8; margin: 5px 0; }
+.pg .board { background: #f2f7ff; border: 1px solid #b5cdea; padding: 4px 6px; margin-bottom: 4px; }
+.pg .board .t { color: #0000cc; text-decoration: underline; }
+.pg .board .m { color: #777; font-size: 11px; }
+
+/* ---------- 2008 年网页皮肤 ----------
+ * 依据当年真实页面还原：
+ *   白度首页（2008 版）—— logo 居中、栏目是蓝色下划线文字（2007 起去掉底色栏）、
+ *     搜索框向内阴影（2008 新增）、"白度一下"是灰色按钮且与搜索框同一行（2008 改动）、
+ *     搜索框下方挂 空间 / 更多 / hao123（2008 新增 hao123）、右上角登录、底部版权链接。
+ *   白度贴吧 —— 蓝色导航条、帖子列表四列（标题/作者/回复/最后发表）、
+ *     右侧吧主、楼层左侧头像 + 贴吧成长等级 + 本吧头衔、楼层底签名档。
+ * 品牌名按项目惯例改一个字（百度→白度、QQ→OO）。 */
+.pg a.nolink { text-decoration: none; }
+.pg .gray { color: #666; }
+.pg .green { color: #008000; }
+
+/* —— 白度首页 —— */
+.bd { text-align: center; padding: 0; }
+.bd .bd-top { text-align: right; padding-right: 4px; font-size: 12px; line-height: 1.3; }
+.bd .bd-top a { margin-left: 8px; }
+.bd .bd-logo { margin: 0 0 1px; height: 34px; display: flex; align-items: center; justify-content: center; gap: 3px; }
+.bd .bd-logo .paw { position: relative; width: 30px; height: 30px; transform: scale(.9); }
+.bd .bd-logo .paw i { position: absolute; width: 7px; height: 9px; background: #2932e1; border-radius: 50%; }
+.bd .bd-logo .paw i:nth-child(1) { left: 1px;  top: 8px; }
+.bd .bd-logo .paw i:nth-child(2) { left: 8px;  top: 2px; }
+.bd .bd-logo .paw i:nth-child(3) { left: 16px; top: 2px; }
+.bd .bd-logo .paw i:nth-child(4) { left: 22px; top: 8px; }
+.bd .bd-logo .paw b { position: absolute; left: 6px; top: 12px; width: 19px; height: 15px;
+  background: #2932e1; border-radius: 46% 46% 40% 40%; }
+/* 真实 logo：红色 "Bai" + 蓝熊掌 + 红色 "百度"（熊掌里那个白字 du 藏在掌心里） */
+.bd .bd-logo .en { font: bold 27px/32px Arial, Helvetica, sans-serif; color: #e10602; letter-spacing: 0; }
+.bd .bd-logo .cn { font: bold 27px/32px "Microsoft YaHei", "SimHei", sans-serif; color: #e10602; letter-spacing: 2px; }
+.bd .bd-nav { font-size: 13px; margin-bottom: 2px; line-height: 1.4; }
+.bd .bd-nav a { margin: 0 5px; }
+.bd .bd-nav b { color: #000; font-weight: normal; margin: 0 5px; }   /* 当前栏目：黑色不下划线 */
+.bd .bd-srow { display: flex; justify-content: center; align-items: stretch; gap: 3px; }
+.bd .bd-sbox { width: 320px; height: 22px; background: #fff; border: 1px solid #7f9db9;
+  box-shadow: inset 1px 1px 2px #c9c9c9;            /* 2008 年的向内阴影 */
+  text-align: left; padding: 2px 4px; font: 13px/18px SimSun, serif; color: #000; }
+.bd .bd-btn { height: 22px; padding: 0 14px; border: 1px solid #8c8c8c; border-radius: 2px;
+  background: linear-gradient(180deg, #f7f7f7, #dcdcdc);   /* 2008 改成灰色按钮 */
+  font: 13px/22px SimSun, serif; color: #000; cursor: pointer; }
+.bd .bd-btn.sel { background: linear-gradient(180deg, #dcdcdc, #c4c4c4); }
+/* 搜索框右侧竖排的"帮助 / 高级" */
+.bd .bd-help { display: flex; flex-direction: column; justify-content: center;
+  font-size: 11px; line-height: 1.15; text-align: left; margin-left: 2px; }
+.bd .bd-sub { margin-top: 2px; font-size: 12px; line-height: 1.4; }
+.bd .bd-sub a { margin: 0 5px; }
+.bd .bd-sub .sep, .bd .bd-foot .sep { color: #999; margin: 0 2px; }
+.bd .bd-set { margin-top: 7px; font-size: 12px; line-height: 1.4; }
+.bd .bd-set a { margin: 0 6px; }
+.bd .bd-foot { margin-top: 5px; font-size: 12px; color: #666; line-height: 1.4; }
+.bd .bd-foot a { margin: 0 2px; }
+.bd .bd-foot b { color: #e10602; font-weight: normal; }
+
+/* —— 白度搜索结果 —— */
+.bdr .bdr-top { display: flex; align-items: center; gap: 6px; padding-bottom: 5px;
+  border-bottom: 1px solid #cde; margin-bottom: 6px; }
+.bdr .bdr-logo { font: bold 17px/20px "Microsoft YaHei", "SimHei", sans-serif; color: #2932e1; }
+.bdr .bdr-sbox { width: 250px; height: 20px; background: #fff; border: 1px solid #7f9db9;
+  box-shadow: inset 1px 1px 2px #c9c9c9; padding: 1px 4px; font: 13px/18px SimSun, serif;
+  color: #000; text-align: left; }
+.bdr .bdr-btn { height: 20px; padding: 0 10px; border: 1px solid #8c8c8c; border-radius: 2px;
+  background: linear-gradient(180deg, #f7f7f7, #dcdcdc); font: 12px/20px SimSun, serif; }
+.bdr .bdr-cnt { color: #666; margin-bottom: 6px; }
+.bdr .bdr-item { margin-bottom: 8px; }
+.bdr .bdr-item .t { font-size: 15px; line-height: 1.4; }
+.bdr .bdr-item .s { color: #000; line-height: 1.5; }
+.bdr .bdr-item .u { color: #008000; font-size: 12px; }
+.bdr .bdr-item .u a { color: #008000; font-size: 12px; }
+
+/* —— 白度贴吧：吧内列表 —— */
+.tb { padding: 0; }
+.tb .tb-head { display: flex; align-items: center; gap: 8px; padding: 2px 2px 4px; }
+.tb .tb-name { font: bold 15px/20px SimSun, serif; color: #0000cc; }
+.tb .tb-name small { font-weight: normal; font-size: 12px; color: #666; margin-left: 4px; }
+.tb .tb-post { padding: 1px 9px; border: 1px solid #5b8fd0; background: linear-gradient(180deg, #f4f9ff, #d2e6fb);
+  color: #0b3c7a; font-size: 12px; }
+.tb .tb-nav { background: #e4effc; border: 1px solid #a9c8ea; padding: 2px 6px; font-size: 12px;
+  display: flex; gap: 10px; margin-bottom: 4px; }
+.tb .tb-nav b { color: #000; font-weight: normal; }
+.tb .tb-main { display: flex; gap: 8px; }
+.tb .tb-list { flex: 1; }
+.tb .tb-row { display: flex; align-items: baseline; gap: 6px; padding: 2px 4px;
+  border-bottom: 1px solid #e6e6e6; font-size: 12px; }
+.tb .tb-row.top { background: #fbfbe6; }
+.tb .tb-row .c1 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
+.tb .tb-row .c2 { width: 62px; color: #0000cc; text-align: center; white-space: nowrap; overflow: hidden; }
+.tb .tb-row .c3 { width: 34px; color: #666; text-align: center; }
+.tb .tb-row .c4 { width: 74px; color: #666; text-align: right; white-space: nowrap; }
+.tb .tb-row .tag { color: #c00; margin-right: 3px; }
+.tb .tb-side { width: 132px; font-size: 12px; }
+.tb .tb-side .box { border: 1px solid #a9c8ea; background: #f4f9ff; padding: 3px 5px; margin-bottom: 4px; }
+.tb .tb-side .box h5 { margin: 0 0 2px; font-size: 12px; font-weight: normal; color: #0b3c7a;
+  background: #d6e8fb; padding: 1px 4px; }
+.tb .tb-side .box p { margin: 0; line-height: 1.6; }
+.tb .tb-page { margin-top: 5px; font-size: 12px; color: #666; text-align: center; }
+
+/* —— 白度贴吧：帖子详情 —— */
+.tp .tp-title { font: bold 16px/22px SimSun, serif; color: #000; margin: 0 0 2px; }
+.tp .tp-meta { color: #666; font-size: 12px; margin-bottom: 4px; }
+.tp .fl { display: flex; gap: 8px; border-top: 1px solid #d8e4f2; padding: 5px 0 4px; }
+.tp .fl .fl-l { width: 78px; flex: none; font-size: 12px; line-height: 1.5; }
+.tp .fl .fl-l .u { color: #0000cc; text-decoration: underline; word-break: break-all; }
+.tp .fl .fl-l .lv { color: #666; font-size: 11px; }
+.tp .fl .fl-l .rank { color: #c00; font-size: 11px; }
+.tp .fl .fl-l img { width: 48px; height: 48px; margin-top: 2px; border: 1px solid #c8dcf0; }
+.tp .fl .fl-r { flex: 1; min-width: 0; }
+.tp .fl .fl-h { font-size: 12px; color: #666; margin-bottom: 3px; }
+.tp .fl .fl-h b { color: #0000cc; font-weight: normal; }
+.tp .fl .fl-h .lz { color: #c00; margin-left: 4px; }
+.tp .fl .fl-c { color: #000; line-height: 1.65; }
+.tp .fl .fl-c p { margin: 0 0 3px; }
+.tp .fl .sig { margin-top: 5px; padding-top: 3px; border-top: 1px dashed #d0d0d0;
+  color: #888; font-size: 11px; }
+.tp .fl .fl-f { text-align: right; font-size: 11px; color: #999; margin-top: 2px; }
+.tp .fl .fl-f a { color: #0000cc; margin-left: 6px; font-size: 11px; }
+#brstatus { display: flex; align-items: center; justify-content: space-between; padding: 2px 6px;
+  background: #ece9d8; border-top: 1px solid #aca899; font: 12px SimSun, serif; color: #333; }
+#brstatus .lock { width: 12px; height: 12px; background: #d8d2bd; border: 1px solid #aca899; }
+
+/* ---------- 皮肤：OO 主面板 ---------- */
+#qqhead { display: flex; gap: 6px; padding: 6px 6px 4px;
+  background: linear-gradient(180deg, #8fcbf5, #5aaae6); border-bottom: 1px solid #3f86c4; }
+#qqhead img.av { width: 44px; height: 44px; border: 2px solid #fff; background: #cde6f8; }
+#qqhead .me { flex: 1; color: #fff; font: 12px/1.5 SimSun, serif; }
+#qqhead .me .nick { font-weight: bold; }
+#qqhead .me .st { display: flex; align-items: center; gap: 3px; }
+#qqhead .me .st img { width: 12px; height: 12px; }
+#qqsearch { padding: 4px 6px; background: #d3e9fa; }
+#qqsearch .box { background: #fff; border: 1px solid #7fb0d8; border-radius: 9px;
+  padding: 2px 8px; color: #999; font: 12px SimSun, serif; display: flex; justify-content: space-between; }
+#qqsearch .box b { color: #3f86c4; font-weight: normal; }
+#qqbody { display: flex; background: #fff; height: 300px; }
+#qqside { width: 30px; background: #bfe0f8; border-right: 1px solid #9cc4e4; padding: 5px 0;
+  display: flex; flex-direction: column; gap: 7px; align-items: center; }
+#qqside img { width: 22px; height: 22px; }
+#qqlist { flex: 1; padding: 4px 5px; overflow: hidden; font: 12px/1.5 SimSun, serif; }
+#qqlist .grp { display: flex; align-items: center; gap: 4px; margin: 2px 0 3px; color: #12406e; }
+#qqlist .grp img { width: 13px; height: 13px; }
+#qqlist .bud { display: flex; gap: 6px; margin-bottom: 5px; align-items: center; padding: 1px 2px; }
+#qqlist .bud.sel { background: #cde6f8; }
+#qqlist .bud img.av { width: 30px; height: 30px; border: 1px solid #9a9a9a; }
+#qqlist .bud .bi .bn { color: #000; }
+#qqlist .bud .bi .bs { color: #888; font-size: 11px; }
+#qqfoot { padding: 4px 5px 5px; background: #c4e2f7; display: flex; flex-direction: column; gap: 3px; }
+#qqfoot .qbtn { text-align: center; padding: 3px 0; font: 12px SimSun, serif; color: #12406e;
+  background: linear-gradient(180deg, #f0f8ff, #c6e2f8); border: 1px solid #6fa5d4; border-radius: 3px; }
+
+/* ---------- 鼠标指针 ---------- */
+/* 光标：真实 XP 箭头位图。
+   原图 64×74，箭头内容只占 (0,17)-(35,73) = 36×57（2 倍放大版）。
+   做法：外层 18×28.5 的盒子（= 36×57 的一半），transform-origin 0 0 落在箭头尖端；
+   内层 img 用负 margin 把透明边裁掉，再按 0.5 缩回标准尺寸。 */
+#cursor { position: absolute; left: 0; top: 0; width: 18px; height: 28.5px; z-index: 999;
+  pointer-events: none; transform-origin: 0 0; overflow: visible; }
+#cursor img { position: absolute; left: 0; top: -8.5px; width: 32px; height: 37px;
+  margin-left: 0; transform-origin: 0 0; transform: scale(.5);
+  image-rendering: pixelated; -webkit-user-drag: none; }
+
+/* ---------- 播放器控件（截图时隐藏） ---------- */
+#gate, #bar { position: fixed; left: 0; right: 0; background: #1c1c1c; color: #ddd; z-index: 2000; font: 13px/1.6 system-ui, sans-serif; }
+#gate { top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px; cursor: pointer; }
+#bar { bottom: 0; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+#bar button { font: 12px system-ui; padding: 3px 10px; }
+#bar input[type=range] { flex: 1; }
+#bar span { font-variant-numeric: tabular-nums; }
