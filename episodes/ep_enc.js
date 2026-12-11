@@ -24,8 +24,8 @@ var AV   = 'assets/icons/';
 
 var ME   = { name: '阿哲', avatar: AV + 'av_me.png', level: '☀ ☀ ☀', sig: '在线' };
 
-var URL_BOARD = 'http://tieba.baidu.com/f?kw=%CE%ED%CF%AA';
-var URL_POST  = 'http://tieba.baidu.com/p/10420833';
+var URL_BOARD = 'http://tieba.baiduu.com/f?kw=%CE%ED%CF%AA';
+var URL_POST  = 'http://tieba.baiduu.com/p/10420833';
 
 /* ---------- 网页 ---------- */
 var PAGES = [
@@ -174,7 +174,7 @@ var ICONS = DESK.kit('student_boy', {
 
 /* pageH 把网页可视区抬到 430（默认 252）：这一集大半时间是"读网页"，
    太矮的视窗塞不下四层楼，镜头也没法推。真机 1024×768 上 IE 本来也更大。 */
-var browserSkin = Apps.browser({ pages: PAGES, title: 'Internet Explorer', pageH: 430 });
+var browserSkin = Apps.browser({ pages: PAGES, title: 'Internet Exploror', pageH: 430 });
 var panelSkin = Apps.panel({
   me: ME, title: '381722046',
   groups: [

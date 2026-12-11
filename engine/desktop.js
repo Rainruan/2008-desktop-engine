@@ -100,8 +100,22 @@ var NETEV = [];   /* 托盘网络图标：{ t, state:'off'|'dialing'|'on' } */
 var BALEV = [];   /* 托盘气泡：{ t, dur, title, text, icon } */
 var CTXEV = [];   /* 右键菜单：{ t, x, y, kind, until } */
 var REFEV = [];   /* 桌面刷新：{ t } —— 图标消失一瞬再重画 */
-var CTX_ITEMS = { desk: ['arrange', 'refresh', 'sep', 'new', 'sep', 'props'] };
-var CTX_LABEL = { arrange: '排列图标(I)', refresh: '刷新(E)', new: '新建(W)', props: '属性(R)' };
+/* 右键菜单。默认就是 XP 桌面那四项；剧本可以在 rclick 上写 items 自定义
+   （见 00-先读我.md 5.6c）——每集菜单不一样是常态，不该改引擎。 */
+var CTX_DEF_ITEMS = ['arrange', 'refresh', 'sep', 'new', 'sep', 'props'];
+var CTX_DEF_LABEL = { arrange: '排列图标(I)', refresh: '刷新(E)', new: '新建(W)', props: '属性(R)' };
+var CTX_ITEMS = { desk: CTX_DEF_ITEMS.slice() };
+var CTX_LABEL = {};             /* key -> 显示的字 */
+var CTX_SUB   = {};             /* key -> 右边带不带小三角 */
+var CTX_OFF   = {};             /* kind -> { key:true } 灰掉不可点（剪贴板空时的"粘贴"） */
+var CTX_SEQ   = 0;
+function ctxReset() {
+  CTX_ITEMS = { desk: CTX_DEF_ITEMS.slice() };
+  CTX_LABEL = {}; for (var k in CTX_DEF_LABEL) CTX_LABEL[k] = CTX_DEF_LABEL[k];
+  CTX_SUB   = { arrange: true, new: true };
+  CTX_OFF   = {}; CTX_SEQ = 0;
+}
+ctxReset();
 var CTX_W = 172, CTX_ITEM_H = 21, CTX_SEP_H = 7, CTX_PAD = 3;
 function ctxHeight(kind) {
   var h = CTX_PAD * 2;
@@ -136,11 +150,10 @@ function buildDOM() {
       '</div>' +
       /* 托盘气泡：右下角那块淡黄的提示。XP 里"已连接""360 体检""你有新邮件"都走它 */
       '<div id="balloon"></div>' +
-      /* 光标：用真实 XP 箭头位图（assets/icons/cursor.png）。
-         原图 64×74，箭头实际只占 (0,17)-(35,73)，即 36×57（2 倍放大版）。
-         这里按 1/2 缩回标准尺寸，transform-origin 定在箭头尖端。 */
       /* 右键菜单：内容每帧按事件表重画，平时 display:none */
       '<div id="ctx"></div>' +
+      /* 光标：从系统 .cur 解出的 32×32 原始位图（tools/cur2png.js 导出），
+         hotspot 在 (0,0)，1:1 投放，不缩放不偏移。 */
       '<div id="cursor"><img src="assets/icons/cursor.png"></div>' +
       /* 屏保：盖住整块桌面（含任务栏），在 #desk 里面所以预览的镜头缩放一样吃 */
       '<div id="ss"><canvas id="ssc" width="' + DW + '" height="' + DH + '"></canvas></div>' +
@@ -623,7 +636,16 @@ function build() {
       st[a.win].open = true; st[a.win].x = ox; st[a.win].y = oy;
       st[a.win].z = z; st[a.win].tOpen = t;
       EV.push({ t: t, kind: 'open', win: a.win, x: ox, y: oy, z: z });
-      sfx(t, 'open');
+      /* 开窗默认安静。真实 XP 打开普通窗口是完全没有声音的，
+         只有气泡提示 / 出错才会响——以前这里每次开窗都播 Balloon.wav，
+         密起来像每开一个窗口都"叮"一下，是假的。
+         真要一声（比如某次开窗是个"事件"）就写 sound:true，或 sound:'xxx.wav' 指定文件。 */
+      if (a.sound) {
+        sfx(t, 'file', {
+          file: a.sound === true ? 'Windows XP Balloon.wav' : a.sound,
+          gain: a.gain === undefined ? 0.6 : a.gain
+        });
+      }
       /* also：一个软件同时开出几个窗（千千静听 = 播放器 + 播放列表）。
          原来分两条 open、中间隔 0.2 秒——那看着像两个软件先后启动，是假的。
          写法：{ act:'open', win:'tt', x:352, y:210, also:[{ win:'tl', x:352, y:377 }] }
@@ -655,6 +677,9 @@ function build() {
       cur = { x: dest.x, y: dest.y }; lastT = t1;
       z = nextZ(!!WINS[a.win].modal);
       DRAGS.push({ win: a.win, t0: t, t1: t1, p0: p0, grab: grab, end: { x: a.to.x, y: a.to.y } });
+      /* 拖窗口：只有"按下"这一声。真按住拖着走的时候手指是压着的，中途不会响；
+         到 t1 松手那下是鼠标键弹起，声音很小，这里不补，否则会像点了两下。 */
+      sfx(t, 'click', { gain: 0.45, seed: Math.round(t * 1000) });
       EV.push({ t: t, kind: 'focus', win: a.win, z: z });
       st[a.win].x = a.to.x; st[a.win].y = a.to.y; st[a.win].z = z;
     } else if (a.act === 'type') {
@@ -751,6 +776,9 @@ function build() {
       var bt0  = t - (a.from || 0);
       BOOTEV.push({
         t: t, t0: bt0, dur: bdur,
+        /* 三段节奏的旋钮（不写就用 boot.js 里的默认 3.6 / 4.2）。
+           用户要的是"能调"：同一段开机，可以旗子转久一点、欢迎屏多停一会儿。 */
+        logoT: a.logo, blankT: a.blank,
         user: a.user || (cfg.user || 'Administrator'),
         skip: !!a.skip
       });
@@ -763,7 +791,8 @@ function build() {
         /* 响在哪：默认跟【欢迎使用】一起出来。原先卡在进桌面那一刻，
            欢迎屏都放完了才响——主观上就是慢半拍（用户原话）。
            soundAt:'desktop' 可以退回老口径（登录成功、桌面长出来那一刻）。 */
-        var sAt = (a.soundAt === 'desktop') ? (bt0 + bdur) : (bt0 + Boot.BLANK_END);
+        var sAt = (a.soundAt === 'desktop') ? (bt0 + bdur)
+                : (bt0 + (a.blank === undefined ? Boot.BLANK_END : a.blank));
         sfx(sAt - lead, 'file', {
           file: a.sound || Boot.SONG,
           gain: a.gain === undefined ? 0.62 : a.gain
@@ -796,9 +825,32 @@ function build() {
         ? pointOf(a.on, st, a.fx === undefined ? 0.5 : a.fx, a.fy === undefined ? 0.5 : a.fy)
         : { x: a.x !== undefined ? a.x : cur.x, y: a.y !== undefined ? a.y : cur.y };
       travel(rp, t - 0.08, a.dur, { speed: speedOf(a) });
-      EV.push({ t: t, kind: 'click', on: a.on || 'desk' });
+      /* kind 记 rclick：右键是另一颗微动，音色不一样（mouse_r.wav）。
+         以前这里写死 'click'，所以右键一直在响左键声。 */
+      EV.push({ t: t, kind: 'rclick', on: a.on || 'desk' });
       CLICKS.push({ t: t, on: a.on || 'desk' });
       var ck = a.kind || 'desk';
+      /* items：这一下右键弹什么菜单，剧本自己说了算。
+         写法：items: ['排列图标(I)', '刷新(R)', 'sep', { label:'粘贴(P)', off:true }, ...]
+           · 字符串      → 显示的字就是它，key 自动 i0 / i1 / i2…
+           · 'sep'       → 分隔线
+           · { label, k?, off?, sub? } → k 是给 ctx {item:'k'} 用的名字；
+                             off 灰掉不可点；sub 右边带小三角 */
+      if (a.items) {
+        ck = 'custom' + (CTX_SEQ++);
+        var ckeys = [], coff = {};
+        a.items.forEach(function (it, i) {
+          if (it === 'sep' || it === '—') { ckeys.push('sep'); return; }
+          var o = (typeof it === 'string') ? { label: it } : it;
+          var key = o.k || ('i' + i);
+          ckeys.push(key);
+          CTX_LABEL[key] = o.label;
+          if (o.off) coff[key] = true;
+          if (o.sub) CTX_SUB[key] = true;
+        });
+        CTX_ITEMS[ck] = ckeys;
+        CTX_OFF[ck] = coff;
+      }
       CTXEV.push({
         t: t, kind: ck,
         x: Math.max(2, Math.min(rp.x, DW - CTX_W - 2)),
@@ -820,7 +872,9 @@ function build() {
         }
         if (cm) {
           var cidx = CTX_ITEMS[cm.kind].indexOf(a.item);
-          if (cidx >= 0) {
+          /* 灰项点了没反应，菜单也不收——真机就是这样 */
+          var coff2 = CTX_OFF[cm.kind] || {};
+          if (cidx >= 0 && !coff2[a.item]) {
             travel(ctxItemPoint(cm, cidx), t - 0.10, a.dur, { speed: speedOf(a) });
             EV.push({ t: t, kind: 'click', on: 'ctx-' + a.item });
             CLICKS.push({ t: t, on: 'ctx-' + a.item });
@@ -862,7 +916,10 @@ function build() {
       TTEV.push({ t: t, kind: a.kind || 'play',
                   idx: a.idx === undefined ? null : a.idx,
                   seek: a.seek });
-      if (a.kind === 'play' && a.sound !== false) sfx(t, 'click', { gain: 0.5 });
+      /* 播放键本身不发声明——那声"咔哒"是鼠标点出来的，由 click 事件负责。
+         以前这里无条件再排一声，和真鼠标撞在同一帧，听起来重了一下。
+         现在默认静音；只有"不用鼠标、直接开播"（比如键盘空格）才写 sound:true 补一声。 */
+      if (a.kind === 'play' && a.sound === true) sfx(t, 'click', { gain: 0.5 });
     } else if (a.act === 'clock') {
       /* 任务栏时间自己跳走 */
       EV.push({ t: t, kind: 'clock', text: a.text });
@@ -959,7 +1016,10 @@ function build() {
       sfx(kk.t, type, { seed: Math.round(kk.t * 1000) + i });
     });
   });
-  EV.forEach(function (e, i) { if (e.kind === 'click') sfx(e.t, 'click', { seed: 200 + i }); });
+  EV.forEach(function (e, i) {
+    if (e.kind === 'click')  sfx(e.t, 'click',  { seed: 200 + i });
+    if (e.kind === 'rclick') sfx(e.t, 'rclick', { seed: 200 + i });
+  });
   SFX.sort(function (a, b) { return a.t - b.t; });
 }
 
@@ -1583,26 +1643,28 @@ function renderAt(t) {
       var ckey = ctxOn.kind + '|' + ctxOn.x + '|' + ctxOn.y;
       if ($ctx.dataset.k !== ckey) {
         $ctx.dataset.k = ckey;
+        var coffR = CTX_OFF[ctxOn.kind] || {};
         $ctx.innerHTML = CTX_ITEMS[ctxOn.kind].map(function (it) {
           if (it === 'sep') return '<div class="cx-sep"></div>';
-          return '<div class="cx-i" id="ctx-' + it + '"><span>' + CTX_LABEL[it] + '</span>' +
-                 (it === 'arrange' || it === 'new' ? '<i></i>' : '') + '</div>';
+          return '<div class="cx-i' + (coffR[it] ? ' off' : '') + '" id="ctx-' + it + '"><span>' +
+                 CTX_LABEL[it] + '</span>' + (CTX_SUB[it] ? '<i></i>' : '') + '</div>';
         }).join('');
         $ctx.style.left = ctxOn.x + 'px'; $ctx.style.top = ctxOn.y + 'px';
       }
       $ctx.style.display = 'block';
-      /* 鼠标压在哪一项上，那一项就高亮（真实 XP 就是这样） */
+      /* 鼠标压在哪一项上，那一项就高亮（真实 XP 就是这样）；灰项不高亮 */
       var mpp = mouseAt(t), hot = -1, yy = ctxOn.y + CTX_PAD;
       for (var hi = 0; hi < CTX_ITEMS[ctxOn.kind].length; hi++) {
         var hh = (CTX_ITEMS[ctxOn.kind][hi] === 'sep') ? CTX_SEP_H : CTX_ITEM_H;
-        if (CTX_ITEMS[ctxOn.kind][hi] !== 'sep' &&
+        if (CTX_ITEMS[ctxOn.kind][hi] !== 'sep' && !(CTX_OFF[ctxOn.kind] || {})[CTX_ITEMS[ctxOn.kind][hi]] &&
             mpp.x >= ctxOn.x && mpp.x <= ctxOn.x + CTX_W && mpp.y >= yy && mpp.y < yy + hh) hot = hi;
         yy += hh;
       }
       var rows = $ctx.children;
       for (var hj = 0; hj < rows.length; hj++) {
         if (!rows[hj].className || rows[hj].className.indexOf('cx-i') !== 0) continue;
-        var want = (hj === hot) ? 'cx-i hot' : 'cx-i';
+        var base = (rows[hj].className.indexOf('off') >= 0) ? 'cx-i off' : 'cx-i';
+        var want = (hj === hot) ? base + ' hot' : base;
         if (rows[hj].className !== want) rows[hj].className = want;
       }
     } else if ($ctx.style.display !== 'none') {
@@ -1667,7 +1729,7 @@ function renderAt(t) {
      位图 64×74 里箭头只占 (0,17)-(35,73)，用 margin 把透明边抵消掉，
      让 transform-origin 落在箭头尖端（图片左上角）上。 */
   var mp = mouseAt(t);
-  var cur = camAt(t), cs = 1 / cur.s;
+  var cam = camAt(t), cs = 1 / cam.s;
   $cursor.style.transform = 'translate(' + mp.x + 'px,' + mp.y + 'px) scale(' + cs + ')';
   /* 屏保期间不画光标：真实屏保里连指针都是没有的（系统把它藏了）。
      开机期间更没有——那时候系统还没把光标交给用户。 */
@@ -1675,7 +1737,7 @@ function renderAt(t) {
 
   /* 镜头：出片时什么都不做（交给后期裁切）；预览时用 CSS 模拟一下 */
   if (previewCam) {
-    var c = cur, kk = 1.40625 * c.s;
+    var c = cam, kk = 1.40625 * c.s;
     $desk.style.transform = 'translate(' + (720 - kk * (c.x + c.w / 2)) + 'px,' +
                                          (540 - kk * (c.y + c.h / 2)) + 'px) scale(' + kk + ')';
   } else {
@@ -1708,6 +1770,8 @@ var SOUND = {
   cough: 'QQ/qq_cough.wav',
   knock: 'QQ/qq_knock.wav',
   folder:'QQ/qq_folder.wav',
+  /* 开窗音色。注意：open 动作已经**不再自动用它**了（真实 XP 开窗无声），
+     只有剧本显式写 sound:true 才播。留着是给"这次开窗要响一下"的场合用。 */
   open:  'Windows XP Balloon.wav',
   nav:   'Windows XP Information Bar.wav',
   error: 'Windows XP Error.wav'
@@ -1793,6 +1857,7 @@ window.DesktopEngine = {
   start: function (episode) {
     cfg = episode;
     WINS = {}; OWNER = {}; OFF = {};
+    ctxReset();
     buildDOM();
     measure();
     build();

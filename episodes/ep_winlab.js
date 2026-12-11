@@ -140,7 +140,7 @@ var CAMERA = [
 var ICONS = [
   { id: 'ic-mydoc',  img: ICON + 'mydoc.png',      label: '我的文档', x: 8,  y: 8  },
   { id: 'ic-mycomp', img: ICON + 'mycomputer.png', label: '我的电脑', x: 8,  y: 78 },
-  { id: 'ic-ie',     img: ICON + 'ie.png',         label: 'Internet Explorer', x: 8, y: 148 },
+  { id: 'ic-ie',     img: ICON + 'ie.png',         label: 'Internet Exploror', x: 8, y: 148 },
   { id: 'ic-folder', img: ICON + 'folder.png',     label: '新建文件夹', x: 8, y: 218 }
 ];
 

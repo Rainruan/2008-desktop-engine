@@ -62,7 +62,7 @@ var CAMERA = [
 
 
 window.defineEpisode('ep_music', {
-  title: '特辑 · 千千静听（歌单验证）',
+  title: '特辑 · 千千静聆（歌单验证）',
   dur: 36,
   user: '阿哲',
   wallpaper: 'assets/wall.webp',

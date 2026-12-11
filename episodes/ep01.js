@@ -64,10 +64,10 @@ var DICT = {
  *
  * 贴吧里的人物沿用聊天窗那一套，故事是"表妹失踪"——占位剧情，非正式剧本。
  * --------------------------------------------------------------- */
-var URL_HOME  = 'http://www.baidu.com/';
-var URL_RES   = 'http://www.baidu.com/s?wd=%CE%ED%CF%AA+%CA%A7%D7%D9';
-var URL_BOARD = 'http://tieba.baidu.com/f?kw=%CE%ED%CF%AA';
-var URL_POST  = 'http://tieba.baidu.com/p/10420781';
+var URL_HOME  = 'http://www.baiduu.com/';
+var URL_RES   = 'http://www.baiduu.com/s?wd=%CE%ED%CF%AA+%CA%A7%D7%D9';
+var URL_BOARD = 'http://tieba.baiduu.com/f?kw=%CE%ED%CF%AA';
+var URL_POST  = 'http://tieba.baiduu.com/p/10420781';
 
 /* 楼层头像：用聊天窗同一批 QQ2008 官方头像 */
 var AVT = AV;
@@ -90,11 +90,11 @@ var PAGES = [
         '<div class="bd-btn" id="bd-go" data-href="' + URL_RES + '">白度一下</div>' +
         '<div class="bd-help"><a>帮助</a><a>高级</a></div>' +
       '</div>' +
-      '<div class="bd-sub"><a>百科</a><a>文库</a><a>hao123</a><span class="sep">|</span><a>更多&gt;&gt;</a></div>' +
+      '<div class="bd-sub"><a>百科</a><a>文库</a><a>hao124</a><span class="sep">|</span><a>更多&gt;&gt;</a></div>' +
       '<div class="bd-set"><a>把白度设为主页</a><a>安装白度卫士</a></div>' +
       '<div class="bd-foot"><a>企业推广</a><span class="sep">|</span><a>搜索风云榜</a><span class="sep">|</span>' +
-        '<a>关于白度</a><span class="sep">|</span><a>About Baidu</a><br>' +
-        '©2008 Bai<b>du</b> 使用白度前必读 京ICP证030173号</div>' +
+        '<a>关于白度</a><span class="sep">|</span><a>About Baiduu</a><br>' +
+        '©2008 Bai<b>du</b>u 使用白度前必读 京ICP证030173号</div>' +
     '</div>'
   },
 
@@ -107,7 +107,7 @@ var PAGES = [
       '<div class="bdr-item"><div class="t"><a id="lk-board" data-href="' + URL_BOARD + '">雾溪吧 - 白度贴吧</a></div>' +
         '<div class="s">雾溪县本地网友的聚集地。有人在吧里发了一个寻人帖，' +
         '说表妹在县一中读书，6 月 3 号晚上放学后就没回家……</div>' +
-        '<div class="u">tieba.baidu.com/f?kw=雾溪 - <a>白度快照</a></div></div>' +
+        '<div class="u">tieba.baiduu.com/f?kw=雾溪 - <a>白度快照</a></div></div>' +
       '<div class="bdr-item"><div class="t"><a>雾溪县 2008 年 6 月治安通报</a></div>' +
         '<div class="s">6 月 3 日晚，县一中一名女生离校后失联，目前警方已介入调查。</div>' +
         '<div class="u">www.wuxi.gov.cn/xxgk/200806/t1042.htm - <a>白度快照</a></div></div>' +
@@ -298,7 +298,7 @@ var ICONS = DESK.kit('student_boy', {
 
 /* ---------- 交给引擎 ---------- */
 var chatSkin   = Apps.chat({ peer: PEER, me: ME });
-var browserSkin = Apps.browser({ pages: PAGES, title: 'Internet Explorer' });
+var browserSkin = Apps.browser({ pages: PAGES, title: 'Internet Exploror' });
 var panelSkin  = Apps.panel({
   me: ME, title: ME.qq,   /* 真实 QQ 主面板标题栏显示的是自己的 QQ 号 */
   groups: [

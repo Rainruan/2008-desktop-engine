@@ -713,13 +713,15 @@ html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
   box-shadow: inset 0 0 0 1px #ffe27a, inset 0 1px 0 #fff, 0 1px 1px rgba(0,0,0,.14); }
 
 /* ---------- 鼠标指针 ---------- */
-/* 光标：真实 XP 箭头位图，原图 64×74（2 倍版），箭头内容占 (0,17)-(35,73)。
-   做法：把整张图按 32×37 铺开（=1 倍），再用 top:-8.5px 把上方 17px 的透明边推出去，
-   外层 18×28.5 的盒子正好露出箭头。transform-origin 落在箭头尖端。 */
-#cursor { position: absolute; left: 0; top: 0; width: 18px; height: 28.5px; z-index: 999;
+/* 光标：cursor.png 是从系统 .cur 里解出的 **32×32 原始位图**（tools/cur2png.js），
+   不是从截图放大来的糊图。箭头本体 12×19 就长在画布左上，hotspot = (0,0)，
+   所以这里 1:1 投放、零缩放、零偏移 —— 真机怎么画的就是怎么画的。
+   以前的 64×74 那张是放大版，箭头还被画布左边缘切掉半截，缩到 32px 就成了
+   "拖影 + 形状不完整"，靠渲染层再怎么修也补不回来。 */
+#cursor { position: absolute; left: 0; top: 0; width: 32px; height: 32px; z-index: 999;
   pointer-events: none; transform-origin: 0 0; overflow: visible; }
-#cursor img { position: absolute; left: 0; top: -8.5px; width: 32px; height: 37px;
-  transform-origin: 0 0; image-rendering: pixelated; -webkit-user-drag: none; }
+#cursor img { position: absolute; left: 0; top: 0; width: 32px; height: 32px;
+  transform-origin: 0 0; -webkit-user-drag: none; }
 
 /* ---------- 屏保 ---------- */
 /* 盖住整块桌面（包括任务栏）：屏保一出来，桌面就是"没人了的黑屏"。
@@ -977,6 +979,9 @@ html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
   background: linear-gradient(90deg, #b6d3f0 0, #b6d3f0 22px, #fff 22px);  /* 左侧那条蓝色竖带 */
 }
 #ctx .cx-i.hot { background: #316ac5; color: #fff; }
+/* 灰项：剪贴板空的时候"粘贴"就是这个样子，鼠标压上去也不亮 */
+#ctx .cx-i.off { color: #a0a0a0; }
+#ctx .cx-i.off i { border-left-color: #a0a0a0; }
 #ctx .cx-i i { width: 0; height: 0; border-left: 4px solid #000; border-top: 4px solid transparent;
                 border-bottom: 4px solid transparent; }
 #ctx .cx-i.hot i { border-left-color: #fff; }

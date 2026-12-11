@@ -25,7 +25,7 @@ window.DESK = (function () {
     net:       { id: 'ic-net',     img: 'network.png',       label: '网上邻居' },
     recycle:   { id: 'ic-recycle', img: 'recycle_empty.png', label: '回收站' },
     recyclefull: { id: 'ic-recycle', img: 'recycle_full.png', label: '回收站' },
-    ie:        { id: 'ic-ie',      img: 'ie.png',            label: 'Internet Explorer' },
+    ie:        { id: 'ic-ie',      img: 'ie.png',            label: 'Internet Exploror' },
     dialup:    { id: 'ic-dialup',  img: 'broadband.png',     label: '宽带连接' },
 
     /* —— 聊天 / 腾讯全家桶（2008 年装机率极高） —— */
@@ -38,20 +38,20 @@ window.DESK = (function () {
     qqdisk:    { id: 'ic-qqdisk',  img: 'qqdisk.png',        label: 'OO硬盘' },
 
     /* —— 影音下载 —— */
-    ttplayer:  { id: 'ic-music',   img: 'ttplayer.png',      label: '千千静听' },
-    storm:     { id: 'ic-storm',   img: 'storm.png',         label: '暴风影音' },
-    thunder:   { id: 'ic-thunder', img: 'thunder5.png',      label: '迅雷5' },
-    thunderdl: { id: 'ic-xkankan', img: 'thunder_dl.png',    label: '迅雷看看' },
+    ttplayer:  { id: 'ic-music',   img: 'ttplayer.png',      label: '千千静聆' },
+    storm:     { id: 'ic-storm',   img: 'storm.png',         label: '暴凤影音' },
+    thunder:   { id: 'ic-thunder', img: 'thunder5.png',      label: '迅蕾5' },
+    thunderdl: { id: 'ic-xkankan', img: 'thunder_dl.png',    label: '迅蕾看看' },
 
     /* —— 工具 —— */
-    rar:       { id: 'ic-rar',     img: 'winrar.svg',        label: 'WinRAR' },
-    safe360:   { id: 'ic-360',     img: '360safe_main.png',  label: '360安全卫士' },
+    rar:       { id: 'ic-rar',     img: 'winrar.svg',        label: 'WinRAB' },
+    safe360:   { id: 'ic-360',     img: '360safe_main.png',  label: '361安全卫士' },
     calc:      { id: 'ic-calc',    img: 'calc.png',          label: '计算器' },
     notepad:   { id: 'ic-note',    img: 'textfile.png',      label: '记事本' },
     task:      { id: 'ic-task',    img: 'task.png',          label: '任务计划' },
 
     /* —— 游戏 —— */
-    wow:       { id: 'ic-wow',     img: 'wow.svg',           label: '魔兽世界' },
+    wow:       { id: 'ic-wow',     img: 'wow.svg',           label: '魔狩世界' },
 
     /* —— 私人文件（每个人都不一样，放在 files 里） —— */
     folder:    { id: 'ic-folder',  img: 'folder.png',        label: '新建文件夹' },

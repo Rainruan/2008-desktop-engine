@@ -26,8 +26,10 @@ var ICON = 'assets/icons/';
 var ICONS = DESK.kit('student_boy', { files: ['mp3', 'folder'] });
 
 var SCRIPT = [
-  /* 开机。只有这一条写死 t：它是整条片的起点。 */
-  { t: 0, act: 'boot', dur: 7.4, from: 0.6 },
+  /* 开机。只有这一条写死 t：它是整条片的起点。
+     三个旋钮：logo=旗子转多久、blank=旗子到欢迎屏之间黑多久、dur=整段多久。
+     后面全是不写 t 的动作，所以这里一改，整条片自动往后挪，不用重算。 */
+  { t: 0, act: 'boot', dur: 9.6, from: 0.6, logo: 4.6, blank: 5.3 },
 
   /* ↓↓↓ 从这里开始全都不写 t，引擎接着上一条往后排 ↓↓↓ */
 

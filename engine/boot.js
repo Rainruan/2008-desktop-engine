@@ -35,8 +35,9 @@
 (function () {
 "use strict";
 
-var LOGO_END  = 3.6;     /* 四色旗收工 */
-var BLANK_END = 4.2;    /* 中间那一段纯黑 */
+var LOGO_END  = 3.6;     /* 四色旗收工（默认；剧本可改） */
+var BLANK_END = 4.2;     /* 中间那一段纯黑结束（默认；剧本可改） */
+var FADE      = 0.5;     /* "欢迎使用"淡入用多久 */
 
 /* ---------- 真图 ----------
  * 2026-12-10 深夜：用户自己找到了原版开机画面（1440×1080）。之前是我照文字说明手画的，
@@ -149,8 +150,12 @@ function draw(cv, st, u) {
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
 
-  var logoEnd  = st.skip ? -1 : LOGO_END;
-  var blankEnd = st.skip ? -1 : BLANK_END;
+  /* 三段节奏都可从剧本改（{ act:'boot', dur, from, logo, blank }）：
+       logo   四色旗 + 进度块演多久（默认 3.6）
+       blank  旗子收工到欢迎屏之间那段纯黑（默认 0.6，即 4.2-3.6）
+       dur    整段开机一共多久 —— 剩下的时间全给"欢迎使用" */
+  var logoEnd  = st.skip ? -1 : (st.logoT  === undefined ? LOGO_END  : st.logoT);
+  var blankEnd = st.skip ? -1 : (st.blankT === undefined ? BLANK_END : st.blankT);
 
   if (u < blankEnd) {
     ctx.fillStyle = '#000';

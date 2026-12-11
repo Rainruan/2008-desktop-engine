@@ -256,7 +256,7 @@ function browser(o) {
     '<div id="brstatus"><span id="br-status"></span><span class="lock"></span></div>';
 
   return {
-    title: o.title || 'Internet Explorer',
+    title: o.title || 'Internet Exploror',
     icon: o.icon || ICON + 'ie.png',
     /* 2008 年的中文网页基本都是 GB2312 —— 这就是"乱码"能被当成正常的原因 */
     enc: o.enc || 'gbk',
@@ -422,7 +422,7 @@ function ttplayer(o) {
     '</div>';
 
   return {
-    title: '千千静听',
+    title: '千千静聆',
     icon: ICON + 'ttplayer.png',
     cls: 'chrome-tt',
     w: o.w || 286,
