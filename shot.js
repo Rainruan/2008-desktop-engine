@@ -13,7 +13,8 @@ const fs = require('fs');
 const EP = process.argv[2] || 'ep01';
 const OUTDIR = '截图输出';
 
-const SHOTS = [
+/* 默认帧表（ep01 用）。某一集在自己的配置里写了 shots，就用它自己的。 */
+const DEFAULT_SHOTS = [
   { t: 0.5,  name: 'a_desktop' },
   { t: 6.6,  name: 'b_typing' },
   { t: 10.0, name: 'c_chat' },
@@ -28,7 +29,7 @@ const SHOTS = [
 (async () => {
   fs.mkdirSync(OUTDIR, { recursive: true });
 
-  const file = 'file:///' + path.resolve(__dirname, 'index.html').replace(/\\/g, '/');
+  const file = 'file:///' + path.resolve(__dirname, 'index.html').replace(/\\/g, '/') + '?ep=' + EP;
   const browser = await chromium.launch({ channel: 'chrome' });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1080 } });
 
@@ -42,6 +43,11 @@ const SHOTS = [
   // 出片模式：隐藏播放控件、桌面按原生栅格、不做镜头变换
   await page.evaluate(() => { window.__shot(); });
   await page.waitForTimeout(200);
+
+  const SHOTS = await page.evaluate(e => {
+    const c = (window.EPISODES || {})[e];
+    return (c && c.shots && c.shots.length) ? c.shots : null;
+  }, EP) || DEFAULT_SHOTS;
 
   // 打字帧要落在"拼音已敲出、候选条还在"的那一刻：取一个真正敲了拼音的击键之后
   const tType = await page.evaluate(() => {

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>窗口工厂 · 零件展示</title>
+<link rel="stylesheet" href="engine/desktop.css">
+</head>
+<body>
+<script src="assets/ime/pinyin.js"></script>
+<script src="engine/ime.js"></script>
+<script src="engine/desktop.js"></script>
+<script src="engine/apps.js"></script>
+<script src="engine/windows.js"></script>
+<script src="episodes/ep_winlab.js"></script>
+<script>
+  /* 只是看零件：所有窗口都由 Win.app / Win.dialog 拼出来 */
+  IME.load(window.IME_DICT);
+  DesktopEngine.start(window.EP_LAB);
+</script>
+</body>
+</html>

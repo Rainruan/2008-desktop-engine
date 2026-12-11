@@ -26,7 +26,9 @@ html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
 .icol img { display: block; width: 32px; height: 32px; margin: 0 auto 3px; }
 .icol span {
   display: block; font: 12px/1.25 SimSun, "宋体", serif; color: #fff;
-  word-break: break-all;
+  /* 标签在空格处折行（XP 的真实行为）。
+     用 break-all 会把 Internet Explorer 断成 "Internet Exp / lorer"，一眼假。 */
+  word-break: normal; overflow-wrap: break-word;
   text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000,
                0 1px 0 #000, 0 -1px 0 #000, 1px 0 0 #000, -1px 0 0 #000;
 }
@@ -84,9 +86,12 @@ html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
   color: #fff; font: bold 12px/22px SimSun, "宋体", serif;
   text-shadow: 1px 1px 0 rgba(0,0,0,.45);
   white-space: nowrap; overflow: hidden;
+  display: flex; align-items: center;
 }
+.qwin .title-bar-text img { width: 15px; height: 15px; margin-right: 5px; image-rendering: pixelated; }
 .qwin .title-bar-controls { display: flex; gap: 2px; }
 .qwin .title-bar-controls button {
+  position: relative; --sym: #fff;
   width: 21px; height: 21px; border-radius: 3px; border: 1px solid #fff;
   background: linear-gradient(180deg, #f08a6a, #d9482b 55%, #b8301a);
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.35);
@@ -95,11 +100,91 @@ html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
 .qwin .title-bar-controls button[aria-label="Maximize"] {
   background: linear-gradient(180deg, #9cc8f8, #4d8fe6 55%, #2f6fd0);
 }
+
+/* ---- 标题栏按钮上的图形：− □ × ----
+   之前只有色块、没有符号，看起来就是三个空方块（一眼假）。
+   这里按 aria-label 用伪元素把符号画出来，各个皮肤只覆盖 --sym 颜色。 */
+.qwin .title-bar-controls button::before,
+.qwin .title-bar-controls button::after {
+  content: ''; position: absolute; background: var(--sym);
+}
+.qwin .title-bar-controls button[aria-label="Minimize"]::before {
+  left: 50%; top: 50%; width: 7px; height: 2px; transform: translate(-50%, -50%);
+}
+.qwin .title-bar-controls button[aria-label="Maximize"]::before {
+  left: 50%; top: 50%; width: 7px; height: 7px; transform: translate(-50%, -50%);
+  background: none; border: 1px solid var(--sym);
+}
+.qwin .title-bar-controls button[aria-label="Close"]::before,
+.qwin .title-bar-controls button[aria-label="Close"]::after {
+  left: 50%; top: 50%; width: 10px; height: 1.5px; margin: -0.75px 0 0 -5px;
+}
+.qwin .title-bar-controls button[aria-label="Close"]::before { transform: rotate(45deg); }
+.qwin .title-bar-controls button[aria-label="Close"]::after { transform: rotate(-45deg); }
 .qwin .window-body { margin: 0; padding: 0; background: #c4e2f7; }
 /* 非激活窗口标题栏变灰（XP 真实行为） */
 .qwin.inactive .title-bar { background: linear-gradient(180deg, #b9cfe6, #8faed0); border-bottom-color: #7f9cc0; }
 .qwin.inactive .title-bar-text { color: #eef3fa; }
 .qwin.inactive .title-bar-controls button { background: linear-gradient(180deg, #d8e2ee, #a9bcd2); border-color: #e8eef6; }
+
+/* ---------- 皮肤：QQ2008 自绘标题栏（点对点照真实截图） ----------
+ * 依据 素材归档/02-参考截图.zip → 08-software-inside/06-qq-chat-tabs-qqshow-984x772.jpg
+ *   QQ 的窗口不是 XP Luna 的深蓝，是皮肤自绘的淡蓝渐变，标题字是深蓝（不是白字带阴影），
+ *   三个按钮是小号浅蓝方块，符号（− □ ×）比 Windows 的细，关闭按钮也不是红的。
+ * 要注意：这不是"改风格"，Luna 深蓝用在 QQ 窗上本来就不对。 */
+.qwin.chrome-chat .title-bar {
+  height: 22px; padding: 0 3px 0 5px; border-bottom: 1px solid #7cadcf;
+  background: linear-gradient(180deg, #f4fbff 0%, #d9efff 12%, #c1e1f6 55%, #abd2ec 100%);
+}
+.qwin.chrome-chat .title-bar-text {
+  color: #12446e; font: bold 12px/20px SimSun, "宋体", serif; text-shadow: none;
+}
+.qwin.chrome-chat .title-bar-text img { width: 14px; height: 14px; }
+.qwin.chrome-chat .title-bar-controls { gap: 1px; }
+.qwin.chrome-chat .title-bar-controls button,
+.qwin.chrome-chat .title-bar-controls button[aria-label="Minimize"],
+.qwin.chrome-chat .title-bar-controls button[aria-label="Maximize"] {
+  --sym: #2b5d88;
+  width: 17px; height: 15px; border-radius: 2px; border: 1px solid #86b6d6;
+  background: linear-gradient(180deg, #f0faff, #cde6f7 55%, #b2d5ee);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.85);
+}
+.qwin.chrome-chat .title-bar-controls button[aria-label="Minimize"]::before { width: 6px; height: 1.5px; }
+.qwin.chrome-chat .title-bar-controls button[aria-label="Maximize"]::before { width: 6px; height: 6px; }
+.qwin.chrome-chat .title-bar-controls button[aria-label="Close"]::before,
+.qwin.chrome-chat .title-bar-controls button[aria-label="Close"]::after { width: 8px; height: 1.4px; margin: -0.7px 0 0 -4px; }
+
+.qwin.chrome-chat.inactive .title-bar {
+  background: linear-gradient(180deg, #f6fafd 0%, #e4eef5 55%, #d2e1ec 100%);
+  border-bottom-color: #b3c6d4;
+}
+.qwin.chrome-chat.inactive .title-bar-text { color: #8296a6; }
+.qwin.chrome-chat.inactive .title-bar-controls button { --sym: #9aacbb; background: linear-gradient(180deg, #f4f9fc, #dbe7ef); border-color: #b8c9d6; }
+
+/* ---------- 皮肤：QQ 主面板标题栏（深蓝 RTX） ----------
+ * 依据同上的真实截图：主面板是深蓝渐变、白字，而且 QQ 是自绘窗口，
+ * 失去焦点时标题栏【不变灰】（照片里它在后台也仍是蓝的），这一点和 XP 系统窗口不同。 */
+.qwin.chrome-rtx .title-bar,
+.qwin.chrome-rtx.inactive .title-bar {
+  background: linear-gradient(180deg, #6fb0ea 0%, #2f7fd0 12%, #1a63b4 55%, #12529c 100%);
+  border-bottom: 1px solid #0b3f7d;
+}
+.qwin.chrome-rtx.inactive .title-bar-text { color: #eaf3fb; }
+.qwin.chrome-rtx .title-bar-text { text-shadow: 1px 1px 0 rgba(0,20,50,.45); }
+.qwin.chrome-rtx .title-bar-controls button,
+.qwin.chrome-rtx.inactive .title-bar-controls button {
+  --sym: #fff;
+  width: 18px; height: 16px; border-radius: 3px; border: 1px solid #cfe4f7;
+  background: linear-gradient(180deg, #7fbaf0, #3d84d2 55%, #2a6cb8);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.28);
+}
+.qwin.chrome-rtx .title-bar-controls button[aria-label="Minimize"],
+.qwin.chrome-rtx .title-bar-controls button[aria-label="Maximize"],
+.qwin.chrome-rtx.inactive .title-bar-controls button[aria-label="Minimize"],
+.qwin.chrome-rtx.inactive .title-bar-controls button[aria-label="Maximize"] {
+  background: linear-gradient(180deg, #7fbaf0, #3d84d2 55%, #2a6cb8);
+  border-color: #cfe4f7;
+}
 
 /* ---------- 皮肤：OO 聊天窗（按 QQ2008 真实截图还原） ---------- */
 #ctitle { display: flex; align-items: center; font: 12px SimSun, serif; }
@@ -186,6 +271,76 @@ html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
 #side .row { color: #333; }
 #side .row b { font-weight: normal; color: #777; }
 
+/* ---------- 皮肤：QQ2008 群聊窗 ----------
+ * 私聊窗是「对方形象」，群聊窗右侧是**群成员列表**；消息区上方多一条群公告。
+ * 结构照真实群窗 + 剧集记录里「Linux技术交流群」的规格（群主/管理员标记、系统消息）。 */
+#gc-tabs { display: flex; align-items: flex-end; gap: 2px; padding: 3px 6px 0;
+  background: linear-gradient(180deg, #cfe7fa, #b3d8f5); border-bottom: 1px solid #7fb0d8; }
+#gc-tabs .tab { padding: 3px 14px; font: 13px/16px SimSun, serif; color: #16406e;
+  border: 1px solid transparent; border-bottom: 0; border-radius: 3px 3px 0 0; }
+#gc-tabs .tab.on { background: #eaf6ff; border-color: #7fb0d8; color: #0b3c7a; font-weight: bold; }
+#gc-tools { display: flex; align-items: center; gap: 12px; padding: 5px 9px;
+  background: linear-gradient(180deg, #eaf6ff, #c9e4f9); border-bottom: 1px solid #9dc4e4; }
+#gc-tools .tb { display: flex; align-items: center; gap: 4px; font: 12px SimSun, serif; color: #16406e; }
+#gc-tools .tb img { width: 26px; height: 26px; }
+#gc-tools .tb .caret { font-size: 8px; margin-left: 1px; }
+
+#gc-main { display: flex; gap: 4px; padding: 3px 4px 2px; background: #eaf6ff; }
+/* 群窗内容要撑满窗口高度（私聊窗是按内容高度长的，群窗固定 h，所以要 flex 拉满）
+   注意别按窗口 id 写（id 是剧本里的窗口 key，会变），按皮肤类名 .chrome-group */
+.qwin.chrome-group .window-body { display: flex; flex-direction: column; height: calc(100% - 22px); }
+#gc-tools { flex: 0 0 auto; }
+#gc-main { flex: 1; min-height: 0; }
+#gc-foot { flex: 0 0 auto; }
+#gc-left { flex: 1; min-height: 0; width: 392px; display: flex; flex-direction: column; }
+#gc-head { height: 24px; display: flex; align-items: center; gap: 5px; padding: 0 6px;
+  background: #fff; border: 1px solid #7f9db9; border-bottom: 0; font: 12px SimSun, serif; }
+#gc-head img { width: 18px; height: 18px; border: 1px solid #9a9a9a; }
+#gc-head .hname { color: #0000cc; }
+#gc-head .hqq { color: #666; }
+#gc-notice { background: #fffbe6; border: 1px solid #7f9db9; border-top: 0; border-bottom: 0;
+  padding: 3px 6px; font: 12px/18px SimSun, serif; color: #6a5312;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#gc-msgs { flex: 1; min-height: 0; background: #fff; border: 1px solid #7f9db9; border-top: 0;
+  padding: 4px 6px 5px; display: flex; flex-direction: column;
+  /* 滚动到底：column + justify-content:flex-end，绝不要 column-reverse（顺序会倒） */
+  justify-content: flex-end; overflow: hidden; }
+#gc-inpbar { display: flex; align-items: center; height: 24px; padding: 0 1px; margin-top: 3px;
+  background: #fff; border: 1px solid #7f9db9; border-bottom: 0; }
+#gc-inpbar .icons { display: flex; align-items: center; }
+#gc-inpbar .icons img { width: 20px; height: 20px; margin: 0 2px; }
+#gc-inpbar .icons .sep { width: 1px; height: 16px; background: #a9c2da; margin: 0 5px; }
+#gc-input { height: 66px; background: #fff; border: 1px solid #7f9db9; border-top: 0;
+  padding: 3px 5px; font: 13px/19px SimSun, serif; color: #000;
+  white-space: pre-wrap; word-break: break-all; overflow: hidden; }
+
+/* 群成员列表 */
+#gc-side { width: 186px; display: flex; flex-direction: column; }
+#gc-stitle { height: 20px; line-height: 19px; padding: 0 6px; font: 12px SimSun, serif;
+  color: #12406e; background: linear-gradient(180deg, #d8edfd, #b6d8f4);
+  border: 1px solid #7f9db9; border-bottom: 0; }
+#gc-list { flex: 1; min-height: 0; background: #fff; border: 1px solid #7f9db9;
+  overflow: hidden; padding: 2px 0; }
+#gc-list .ggrp { font: 11px/16px SimSun, serif; color: #7a7060; padding: 2px 6px 1px; }
+#gc-list .gm { display: flex; align-items: center; gap: 4px; height: 19px; padding: 0 5px;
+  font: 12px/19px SimSun, serif; color: #16406e; }
+#gc-list .gm.off { color: #8a8a8a; }
+#gc-list .gav { width: 15px; height: 15px; border: 1px solid #b9b9b9; }
+#gc-list .gmn { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#gc-list .grole { font-style: normal; font-size: 10px; color: #c0392b; }
+#gc-list .grole.admin { color: #1462a8; }
+
+#gc-foot { display: flex; align-items: center; justify-content: space-between;
+  padding: 1px 4px 3px; background: #c4e2f7; }
+#gc-foot .btns { display: flex; gap: 5px; }
+#gc-foot button { font: 12px SimSun, serif; height: 21px; min-width: 60px; padding: 0 7px;
+  border: 1px solid #7f9db9; background: linear-gradient(180deg, #fff, #dfeefa);
+  color: #143f66; }
+#gc-foot button.send { min-width: 62px; border-color: #3f7cbe;
+  background: linear-gradient(180deg, #fdfeff, #cfe4f7); }
+/* 系统消息（"某某 加入本群"）居中一行灰字 */
+.sysmsg.line { padding-left: 0; text-align: center; margin: 4px 0 5px; }
+
 /* ---------- 输入法 ---------- */
 #ime { position: absolute; display: none; z-index: 900; font: 12px/1.5 SimSun, "宋体", serif; }
 #ime .pybox { display: inline-block; background: #fff; border: 2px solid #000;
@@ -203,6 +358,38 @@ html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
 /* ---------- 皮肤：IE ---------- */
 #brmenu { display: flex; gap: 14px; padding: 3px 8px; font: 12px SimSun, serif; color: #000;
   background: #ece9d8; border-bottom: 1px solid #d8d2bd; }
+/* 菜单栏上一格。点开的「查看(V)」是按下态（深底白字），和真实 Win32 一样 */
+#brmenu .m { position: relative; padding: 1px 3px; border: 1px solid transparent; white-space: nowrap; }
+#brmenu .m.act { background: #316ac5; color: #fff; border-color: #2a5aa0; }
+
+/* 下拉面板：Win32 弹出菜单——白底、1px 灰边、右侧留出箭头位、悬停整行反色 */
+.iem { display: none; position: absolute; left: -1px; top: 100%; z-index: 60;
+  min-width: 168px; padding: 2px; margin-top: 1px;
+  background: #fff; border: 1px solid #aca899; box-shadow: 2px 2px 3px rgba(0,0,0,.28); }
+.iem.on { display: block; }
+.iem.sub { left: 100%; top: -3px; margin-top: 0; margin-left: 0; min-width: 152px; }
+.iem-i { display: flex; align-items: center; height: 19px; padding-right: 6px;
+  font: 12px/19px SimSun, serif; color: #000; white-space: nowrap; }
+/* 带子菜单的那一项是子面板的定位基准——子菜单要齐着它开，不是齐着整栏开 */
+.iem-i.sub { position: relative; }
+/* 勾号用 CSS 画（一个旋转 45° 的折角），不用 ✓ 字符：
+   12px 下宋体没有这个字形，会掉到别的字体上去，出来的勾又歪又有彩边。 */
+.iem-i .ck { flex: none; width: 17px; height: 15px; position: relative; visibility: hidden; }
+.iem-i .ck.on { visibility: visible; }
+.iem-i .ck.on::before { content: ''; position: absolute; left: 5px; top: 3px;
+  width: 8px; height: 4px; border-left: 2px solid #000; border-bottom: 2px solid #000;
+  transform: rotate(-45deg); }
+.iem-i .lb { flex: 1; }
+.iem-i.off .lb { color: #a8a8a8; }
+/* 子菜单箭头用 CSS 画，别用字符——12px 的 ▶ 又粗又假 */
+.iem-i .ar { flex: none; width: 0; height: 0; margin-left: 8px;
+  border-left: 4px solid #000; border-top: 3px solid transparent; border-bottom: 3px solid transparent; }
+.iem-i.hot { background: #316ac5; color: #fff; }
+/* 只改"这一行自己"的箭头和勾，不能用后代选择器——
+   子菜单是挂在带子菜单的那一行里面的，后代选择器会把子菜单里的勾也刷成白的（白底白勾，看不见） */
+.iem-i.hot > .ar { border-left-color: #fff; }
+.iem-i.hot > .ck.on::before { border-color: #fff; }
+.iem-sep { height: 0; margin: 3px 2px 3px 17px; border-top: 1px solid #d6d2c2; }
 #brtools { display: flex; align-items: center; gap: 3px; padding: 3px 5px;
   background: #ece9d8; border-bottom: 1px solid #aca899; font: 12px SimSun, serif; }
 #brtools .bt { display: flex; align-items: center; gap: 3px; padding: 2px 6px;
@@ -381,16 +568,172 @@ html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
 #qqfoot .qbtn { text-align: center; padding: 3px 0; font: 12px SimSun, serif; color: #12406e;
   background: linear-gradient(180deg, #f0f8ff, #c6e2f8); border: 1px solid #6fa5d4; border-radius: 3px; }
 
+/* ============================================================
+ * 通用窗口工厂（engine/windows.js）
+ * 一套"插槽"拼装出来的窗口。皮肤只有两种：xp（2008）和 flat（现代），
+ * 加 flat 是因为故事里会出现"不属于 2008 年的东西"。
+ * ============================================================ */
+/* 窗口内容区撑满标题栏以下（绝对定位，不依赖窗口用什么 display 切换） */
+.qwin.awin .window-body { position: absolute; left: 0; right: 0; top: 24px; bottom: 0; }
+.aw-body { height: 100%; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+
+/* —— 皮肤：XP —— */
+.aw-xp { background: #ece9d8; font: 12px/1.45 SimSun, "宋体", serif; color: #000; }
+.aw-xp .aw-tb { display: flex; gap: 14px; align-items: center; padding: 3px 8px;
+  background: #ece9d8; border-bottom: 1px solid #d8d2bd; }
+.aw-xp .aw-tbi.cur { background: #316ac5; color: #fff; padding: 0 3px; }
+.aw-xp .aw-tbr { margin-left: auto; color: #555; }
+
+/* 左右分栏 */
+.aw-split { flex: 1; display: flex; min-height: 0; }
+.aw-split .aw-l { flex: none; overflow: hidden; display: flex; flex-direction: column; }
+.aw-split .aw-r { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+/* 侧栏 */
+.aw-side { flex: 1; overflow: hidden; }
+.aw-xp .aw-side { background: #fff; border-right: 1px solid #aca899; }
+.aw-sdt { padding: 4px 8px 3px; font-size: 11px; color: #666; }
+.aw-sdi { padding: 2px 8px; font-size: 12px; color: #000; }
+.aw-xp .aw-sdi.on { background: #316ac5; color: #fff; }
+
+/* 对话气泡 */
+.aw-msgs { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column;
+  justify-content: flex-end; }
+.aw-xp .aw-msgs { background: #fff; border: 1px solid #7f9db9; margin: 4px; padding: 5px 7px; }
+.aw-m { margin-bottom: 9px; }
+.aw-m:last-child { margin-bottom: 0; }
+.aw-mh { font-size: 11px; color: #666; margin-bottom: 2px; display: flex; gap: 6px; align-items: baseline; }
+.aw-mn { color: #0000cc; }
+.aw-mm { color: #999; }
+.aw-mt { line-height: 1.62; white-space: pre-wrap; word-break: break-word; }
+.aw-m.user .aw-mn { color: #008000; }
+
+/* 文档 */
+.aw-text { flex: 1; overflow: hidden; }
+.aw-xp .aw-text { background: #fff; border: 1px solid #7f9db9; margin: 4px; padding: 6px 9px; }
+.aw-text p { margin: 0 0 5px; }
+.aw-text p:last-child { margin-bottom: 0; }
+
+/* 文件列表 */
+.aw-filebox { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.aw-xp .aw-filebox { background: #fff; border: 1px solid #7f9db9; margin: 4px; }
+.aw-row { display: flex; align-items: center; gap: 6px; padding: 2px 6px; font-size: 12px; }
+.aw-xp .aw-row.hd { background: #ece9d8; border-bottom: 1px solid #c8c2ad; color: #333; }
+.aw-row.on { background: #316ac5; color: #fff; }
+.aw-cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-cell.n { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; }
+.aw-cell.n img { width: 16px; height: 16px; flex: none; }
+.aw-files { flex: 1; overflow: hidden; }
+
+/* 进度条（XP 那套绿色分段块） */
+.aw-prog { flex: none; padding: 10px 14px 4px; }
+.aw-pgl { margin-bottom: 5px; }
+.aw-pgb { height: 16px; border: 1px solid #7f9db9; background: #fff; padding: 1px; }
+.aw-pgb i { display: block; height: 100%; width: 0;
+  background: repeating-linear-gradient(90deg, #3fbf3f 0 9px, #ece9d8 9px 11px); }
+.aw-pgt { margin-top: 4px; text-align: right; font-size: 11px; color: #333; }
+
+/* 命令行 */
+.aw-con { flex: 1; min-height: 0; overflow: hidden; font: 12px/1.5 Consolas, "Courier New", monospace; }
+.aw-xp .aw-con { background: #000; color: #c8c8c8; padding: 5px 7px; }
+.aw-ln { white-space: pre-wrap; word-break: break-all; }
+.aw-ps { color: inherit; opacity: .85; }
+/* 命令行里的光标是方块（cmd 就是块状），不是细竖线 */
+.aw-con .aw-cur { width: 7px; height: 13px; background: currentColor; opacity: .75; vertical-align: -2px; }
+
+/* 状态栏 / 撑开 */
+.aw-st { flex: none; padding: 2px 7px; font-size: 11px; }
+.aw-xp .aw-st { background: #ece9d8; border-top: 1px solid #aca899; color: #333; }
+.aw-sp { flex: 1; min-height: 0; }
+
+/* 光标（静态；不做闪烁，否则截图不确定） */
+.aw-cur { display: inline-block; width: 1px; height: 12px; margin-left: 1px;
+  background: currentColor; vertical-align: -2px; }
+
+/* —— 皮肤：2026 现代扁平 ——
+ * 只在故事需要"不属于这个年代的东西"时用（例如某个从 2026 来的程序）。
+ * 刻意不叠扫描线、不加边框，靠留白和字号拉开时代差。 */
+.aw-flat { background: #fff; font: 13px/1.62 "Microsoft YaHei", "Segoe UI", system-ui, sans-serif; color: #2b2b28; }
+.aw-flat .aw-tb { background: #f7f6f2; border-bottom: 1px solid #e8e6df; padding: 5px 10px; gap: 12px; }
+.aw-flat .aw-tbi.cur { color: #1a1a18; font-weight: 600; }
+.aw-flat .aw-split .aw-l { background: #f5f4ef; border-right: 1px solid #e8e6df; }
+.aw-flat .aw-sdt { color: #8a877d; font-size: 11px; letter-spacing: .04em; padding: 9px 12px 3px; }
+.aw-flat .aw-sdi { padding: 4px 10px; margin: 1px 6px; border-radius: 6px; font-size: 12px; color: #3d3b36; }
+.aw-flat .aw-sdi.on { background: #e8e5dc; }
+.aw-flat .aw-msgs { padding: 12px 14px; }
+.aw-flat .aw-mh { font-size: 11px; color: #8a877d; margin-bottom: 3px; }
+.aw-flat .aw-mn { color: #3d3b36; font-weight: 600; }
+/* 现代客户端的习惯：用户消息靠右，助手消息靠左 */
+.aw-flat .aw-m.user { align-self: flex-end; max-width: 84%; }
+.aw-flat .aw-m.user .aw-mh { justify-content: flex-end; }
+.aw-flat .aw-m.user .aw-mt { background: #f0eee6; border-radius: 9px; padding: 7px 10px; }
+.aw-flat .aw-m.bot .aw-mt { padding: 0 1px; }
+.aw-flat .aw-st { background: #faf9f5; border-top: 1px solid #e8e6df; color: #8a877d; }
+.aw-flat .aw-text { padding: 12px 14px; }
+.aw-flat .aw-prog { padding: 10px 14px; }
+.aw-flat .aw-pgb { height: 6px; border: 0; background: #ebe8e0; border-radius: 3px; padding: 0; overflow: hidden; }
+.aw-flat .aw-pgb i { background: #b8613a; border-radius: 3px; }
+
+/* —— 皮肤：命令行 —— */
+.aw-term { background: #000; color: #c8c8c8; font: 12px/1.5 Consolas, "Courier New", monospace; }
+.aw-term .aw-tb { background: #0b0b0b; border-bottom: 1px solid #2a2a2a; color: #c8c8c8; }
+.aw-term .aw-con { flex: 1; padding: 6px 8px; }
+.aw-term .aw-st { background: #0b0b0b; border-top: 1px solid #2a2a2a; color: #7a7a7a; }
+
+/* ============================================================
+ * 通用弹窗
+ * ============================================================ */
+.dlgwin .window-body { background: #ece9d8; }
+/* XP 的对话框标题栏只有 ×，没有最小化/最大化 */
+.dlgwin .title-bar-controls button[aria-label="Minimize"],
+.dlgwin .title-bar-controls button[aria-label="Maximize"] { display: none; }
+.dlg-body { padding: 14px 16px 0; }
+.dlg-msg { flex: 1; display: flex; gap: 12px; align-items: flex-start; min-height: 0; }
+.dlg-tx { flex: 1; font: 12px/1.75 SimSun, "宋体", serif; color: #000; white-space: pre-line; }
+.dlg-ic { position: relative; width: 32px; height: 32px; flex: none; }
+.dlg-ic::after { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font: bold 22px/1 Tahoma, sans-serif; }
+.dlg-ic.info { background: radial-gradient(circle at 35% 30%, #79b0ff, #0b3fbf); border-radius: 50%; }
+.dlg-ic.info::after { content: "i"; color: #fff; font: italic bold 24px/1 Georgia, serif; }
+.dlg-ic.warn { background: linear-gradient(160deg, #ffe680, #e0a800);
+  clip-path: polygon(50% 2%, 100% 96%, 0 96%); }
+.dlg-ic.warn::after { content: "!"; color: #2a2a2a; padding-bottom: 5px; }
+.dlg-ic.error { background: radial-gradient(circle at 35% 30%, #ff8878, #bb1808); border-radius: 50%; }
+.dlg-ic.error::after { content: "×"; color: #fff; font-size: 26px; }
+.dlg-ic.quest { background: radial-gradient(circle at 35% 30%, #8fc0ff, #1b52c0); border-radius: 50%; }
+.dlg-ic.quest::after { content: "?"; color: #fff; }
+.dlg-btns { flex: none; display: flex; justify-content: flex-end; gap: 6px; padding: 10px 0 12px; }
+.dlg-btn {
+  font: 12px SimSun, serif; height: 23px; min-width: 75px; padding: 0 10px;
+  border: 1px solid #7a9fc4; border-radius: 2px; color: #0b3c66;
+  background: linear-gradient(180deg, #ffffff 0%, #f5f9fd 48%, #dfeaf6 100%);
+  box-shadow: inset 0 1px 0 #fff, inset 1px 0 0 #fff, 0 1px 1px rgba(0,0,0,.14);
+}
+.dlg-btn.def { border-color: #3f7cbe;
+  box-shadow: inset 0 0 0 1px #ffe27a, inset 0 1px 0 #fff, 0 1px 1px rgba(0,0,0,.14); }
+
 /* ---------- 鼠标指针 ---------- */
-/* 光标：真实 XP 箭头位图。
-   原图 64×74，箭头内容只占 (0,17)-(35,73) = 36×57（2 倍放大版）。
-   做法：外层 18×28.5 的盒子（= 36×57 的一半），transform-origin 0 0 落在箭头尖端；
-   内层 img 用负 margin 把透明边裁掉，再按 0.5 缩回标准尺寸。 */
+/* 光标：真实 XP 箭头位图，原图 64×74（2 倍版），箭头内容占 (0,17)-(35,73)。
+   做法：把整张图按 32×37 铺开（=1 倍），再用 top:-8.5px 把上方 17px 的透明边推出去，
+   外层 18×28.5 的盒子正好露出箭头。transform-origin 落在箭头尖端。 */
 #cursor { position: absolute; left: 0; top: 0; width: 18px; height: 28.5px; z-index: 999;
   pointer-events: none; transform-origin: 0 0; overflow: visible; }
 #cursor img { position: absolute; left: 0; top: -8.5px; width: 32px; height: 37px;
-  margin-left: 0; transform-origin: 0 0; transform: scale(.5);
-  image-rendering: pixelated; -webkit-user-drag: none; }
+  transform-origin: 0 0; image-rendering: pixelated; -webkit-user-drag: none; }
+
+/* ---------- 屏保 ---------- */
+/* 盖住整块桌面（包括任务栏）：屏保一出来，桌面就是"没人了的黑屏"。
+   上面的字一个都不能透出来，所以背景写死纯黑。 */
+#ss { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 1200;
+  display: none; background: #000; pointer-events: none; }
+#ss canvas { display: block; width: 100%; height: 100%; }
+
+/* ---------- 开机 ---------- */
+/* 压在屏保上面：开机时桌面还不存在，更不会有屏保。
+   背景写死纯黑，logo 阶段边缘不许漏出壁纸的绿。 */
+#boot { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 1300;
+  display: none; background: #000; pointer-events: none; }
+#boot canvas { display: block; width: 100%; height: 100%; }
 
 /* ---------- 播放器控件（截图时隐藏） ---------- */
 #gate, #bar { position: fixed; left: 0; right: 0; background: #1c1c1c; color: #ddd; z-index: 2000; font: 13px/1.6 system-ui, sans-serif; }
@@ -399,3 +742,274 @@ html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
 #bar button { font: 12px system-ui; padding: 3px 10px; }
 #bar input[type=range] { flex: 1; }
 #bar span { font-variant-numeric: tabular-nums; }
+
+/* ============================================================
+   皮肤：千千静听（TTPlayer 默认皮肤）
+   依据 06-千千静听/重画参考-默认皮肤整窗预览：亮青玻璃框 + 深青内嵌面板 +
+   青渐变进度条 + 频谱 + 大号时间 + PL/EQ/LRC + 播放控制 + 音量。
+   标题栏沿用引擎那一套结构（.title-bar / .title-bar-controls），只换配色，
+   所以最小化 / 关闭按钮仍然是真按钮，剧本照样能点。
+   ============================================================ */
+.qwin.chrome-tt {
+  border: 1px solid #135b72; background: #07323f;
+  border-radius: 8px 8px 3px 3px;
+  box-shadow: 0 0 0 1px rgba(130,225,245,.32), 3px 4px 10px rgba(0,0,0,.45);
+}
+.qwin.chrome-tt .title-bar {
+  height: 21px; padding: 0 4px 0 9px; border-radius: 7px 7px 0 0;
+  background: linear-gradient(180deg, #b3ecf7 0%, #6ccde4 20%, #37a5c2 62%, #1d7d99 100%);
+  border-bottom: 1px solid #0b5164;
+}
+.qwin.chrome-tt .title-bar-text,
+.qwin.chrome-tt.inactive .title-bar-text {
+  font: 11px/19px SimSun, "宋体", serif; color: #f4feff;
+  text-shadow: 1px 1px 0 rgba(0,60,80,.55);
+}
+.qwin.chrome-tt .title-bar-controls { gap: 2px; }
+.qwin.chrome-tt .title-bar-controls button,
+.qwin.chrome-tt.inactive .title-bar-controls button {
+  --sym: #04404f; width: 17px; height: 15px; border-radius: 3px;
+  border: 1px solid #cdf1fa;
+  background: linear-gradient(180deg, #a9e6f3, #5cbdd6 55%, #3798b6);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
+}
+
+#ttp { padding: 5px; background: linear-gradient(180deg, #0a4a5e 0%, #06323f 55%, #05242f 100%); }
+
+/* 曲名：一块深色的凹槽，字是发亮的浅青 */
+#tt-name {
+  height: 19px; line-height: 19px; padding: 0 7px;
+  font: 12px SimSun, "宋体", serif; color: #d6f3fb;
+  background: #04222c; border: 1px solid #0d5d73; border-radius: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* 进度条：粗、圆头、亮青；右边一个小白块是拖点。原片 240s 那一帧约 70% */
+#tt-prog {
+  position: relative; height: 14px; margin-top: 5px;
+  background: #041c25; border: 1px solid #0d5d73; border-radius: 7px;
+  overflow: hidden;
+}
+#tt-prog-fill {
+  height: 100%; width: 0;
+  background: linear-gradient(180deg, #b6f4ff 0%, #46cbe6 45%, #0e7ea0 100%);
+  border-radius: 6px;
+  box-shadow: 0 0 6px rgba(90,220,250,.45) inset;
+}
+#tt-prog-knob {
+  position: absolute; top: 1px; left: 0; width: 8px; height: 10px; margin-left: -4px;
+  background: #f2feff; border-radius: 3px; box-shadow: 0 0 4px rgba(180,245,255,.8);
+}
+
+#tt-mid { display: flex; gap: 6px; margin-top: 5px; align-items: flex-start; }
+#tt-spec { display: block; width: 168px; height: 50px; background: rgba(2,20,28,.55);
+           border: 1px solid #0c5064; border-radius: 2px; }
+#tt-right { width: 96px; text-align: right; }
+#tt-time {
+  font: bold 19px/22px Tahoma, sans-serif; color: #ecfcff; letter-spacing: 1px;
+  text-shadow: 0 0 7px rgba(80,220,255,.6);
+}
+#tt-meta { display: flex; justify-content: flex-end; gap: 7px; font: 10px/13px Tahoma, sans-serif; color: #79cfe2; }
+#tt-tabs { display: flex; justify-content: flex-end; gap: 2px; margin-top: 2px; }
+#tt-tabs b {
+  font: 9px/12px Tahoma, sans-serif; padding: 0 4px; color: #cdeffb;
+  border: 1px solid #2f8ba4; border-radius: 2px;
+  background: linear-gradient(180deg, #10596f, #073b4b);
+}
+
+/* 播放控制 */
+#tt-ctl {
+  display: flex; align-items: center; gap: 7px; margin-top: 6px; padding: 3px 5px 1px;
+  border-top: 1px solid rgba(120,220,240,.16);
+}
+.ttb { width: 24px; height: 22px; display: flex; align-items: center; justify-content: center;
+       position: relative; }
+.ttb i { display: block; }
+#tt-play i { width: 0; height: 0; border-left: 9px solid #e6fbff;
+             border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+#tt-pause i { width: 3px; height: 11px; background: #e6fbff; margin: 0 1px; }
+#tt-stop i { width: 9px; height: 9px; background: #e6fbff; border-radius: 1px; }
+#tt-prev i { width: 0; height: 0; border-right: 8px solid #e6fbff;
+             border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+#tt-prev::before { content: ''; position: absolute; left: 5px; top: 5px; width: 2px; height: 11px; background: #e6fbff; }
+#tt-next i:first-child { width: 0; height: 0; border-left: 8px solid #e6fbff;
+                         border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+#tt-next i:last-child { position: absolute; right: 5px; top: 5px; width: 2px; height: 11px; background: #e6fbff; }
+
+#tt-vol { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+#tt-vol .spk {
+  width: 11px; height: 11px; background: #cdeffb;
+  clip-path: polygon(0 36%, 34% 36%, 68% 6%, 68% 94%, 34% 64%, 0 64%);
+}
+#tt-vol .vbar { position: relative; width: 62px; height: 4px; background: #04222c;
+                border: 1px solid #0d5d73; border-radius: 2px; }
+#tt-vol .vfill { width: 72%; height: 100%; border-radius: 2px;
+                 background: linear-gradient(180deg, #9ceeff, #2f9fbe); }
+#tt-vol .vknob { position: absolute; left: 72%; top: -4px; width: 5px; height: 11px;
+                 margin-left: -2px; background: #f2feff; border-radius: 2px; }
+
+/* 播放列表：一个独立的窗（千千静听本来就是播放器 + 列表两个窗口） */
+#tl { padding: 3px 0 0; background: #062c39; }
+#tl-bar {
+  height: 22px; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 7px; font: 11px SimSun, "宋体", serif; color: #dff6ff;
+  background: linear-gradient(180deg, #10586e, #083a49);
+  border-bottom: 1px solid #0b5164;
+}
+#tl-bar b { font-weight: normal; }
+#tl-body { display: flex; background: #041e27; border-top: 1px solid rgba(130,225,245,.18); }
+#tl-list {
+  flex: 1; height: 180px; overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: none; -ms-overflow-style: none;
+}
+#tl-list::-webkit-scrollbar { display: none; }
+.tl-row { display: flex; align-items: center; height: 18px; font: 12px SimSun, "宋体", serif; color: #c8ecf8; }
+.tl-row .ix { width: 27px; text-align: right; padding-right: 6px; font: 11px Tahoma, sans-serif; color: #56a8bd; }
+.tl-row .nm { flex: 1; white-space: nowrap; overflow: hidden; }
+.tl-row .du { width: 42px; text-align: right; padding-right: 2px; font: 11px Tahoma, sans-serif; color: #8ed0e2; }
+.tl-row.on { background: linear-gradient(180deg, #3399bb, #12657f); color: #fff; }
+.tl-row.on .ix, .tl-row.on .du { color: #e8fdff; }
+#tl-sb { width: 12px; position: relative; background: #041e27; border-left: 1px solid #0a4457; }
+#tl-sb i { position: absolute; left: 2px; top: 2px; width: 8px; height: 46px;
+           background: linear-gradient(180deg, #57a6bb, #2a7186); border-radius: 4px; }
+
+/* ============================================================
+   宽带拨号：XP 的「连接 宽带连接」+「正在连接 宽带连接」
+   ============================================================ */
+#dl, #dg { background: #ece9d8; font: 12px SimSun, "宋体", serif; color: #000; padding: 12px 14px 4px; }
+.dl-top, .dg-top { display: flex; gap: 12px; align-items: flex-start; }
+.dl-ic { width: 32px; height: 32px; flex: none; }
+.dl-form { flex: 1; }
+.dl-form .r { display: flex; align-items: center; margin-bottom: 7px; }
+.dl-form label { width: 72px; }
+.dl-form .inp {
+  flex: 1; height: 20px; line-height: 20px; padding: 0 4px;
+  background: #fff; border: 1px solid #7f9db9; border-top-color: #5a7ea6;
+  box-shadow: inset 1px 1px 0 #e4e4e4;
+}
+.dl-form .inp.pw { letter-spacing: 1px; color: #333; font-size: 9px; }
+.dl-form .r.chk { margin-top: 10px; }
+.dl-form .r.sub { padding-left: 20px; margin-bottom: 2px; }
+/* 复选框 / 单选框：用 CSS 画的 XP 小方块和小圆 */
+.dl-form .cb, .dl-form .rb {
+  width: 13px; height: 13px; margin-right: 6px; flex: none; position: relative;
+  background: #fff; border: 1px solid #7f9db9;
+}
+.dl-form .cb.on::after {
+  content: ''; position: absolute; left: 3px; top: 0; width: 4px; height: 8px;
+  border: solid #1c5180; border-width: 0 2px 2px 0; transform: rotate(40deg);
+}
+.dl-form .rb { border-radius: 50%; }
+.dl-form .rb.on::after {
+  content: ''; position: absolute; left: 3px; top: 3px; width: 5px; height: 5px;
+  border-radius: 50%; background: #1c5180;
+}
+.dl-dial { margin: 10px 0 0 44px; }
+.dl-dial .sel {
+  display: inline-block; min-width: 150px; height: 20px; line-height: 20px; padding: 0 4px;
+  background: #fff; border: 1px solid #7f9db9;
+}
+.dl-btns { display: flex; justify-content: flex-end; gap: 6px; padding: 12px 0 10px; }
+
+.dg-lines { flex: 1; }
+.dg-t { margin-bottom: 8px; }
+.dg-step { display: none; align-items: center; margin-bottom: 4px; color: #333; }
+.dg-step.vis { display: flex; }
+.dg-step i {
+  width: 14px; height: 14px; margin-right: 6px; flex: none; position: relative;
+  border: 2px solid #9bb7d4; border-top-color: #3d7fc4; border-radius: 50%;
+}
+.dg-step.done i { border: 0; background: none; }
+.dg-step.done i::after {
+  content: ''; position: absolute; left: 4px; top: 0; width: 5px; height: 10px;
+  border: solid #1f8a2c; border-width: 0 2px 2px 0; transform: rotate(40deg);
+}
+
+/* 托盘里的"本地连接"图标：off = 灰 + 红叉；on = 亮；dialing 时由引擎在两者之间闪 */
+#traynet { position: relative; display: inline-flex; align-items: center; margin-right: 4px; }
+#traynet img { width: 16px; height: 16px; }
+#traynet.off img { opacity: .42; filter: grayscale(1); }
+#traynet i {
+  position: absolute; left: 9px; top: 8px; width: 8px; height: 8px; display: none;
+  background: #d42a1a; border-radius: 50%; border: 1px solid #fff; box-sizing: border-box;
+}
+#traynet.off i { display: block; }
+
+/* 右下角气泡（XP 那种淡黄圆角 + 尖角指向托盘） */
+#balloon {
+  position: absolute; right: 14px; bottom: 44px; width: 268px; z-index: 900;
+  display: none; transform-origin: 100% 100%;
+  background: #ffffe1; border: 1px solid #000; border-radius: 6px;
+  box-shadow: 2px 2px 4px rgba(0,0,0,.3);
+  font: 12px SimSun, "宋体", serif; color: #000; padding: 7px 9px 9px;
+}
+#balloon::after {
+  content: ''; position: absolute; right: 58px; bottom: -9px; width: 14px; height: 14px;
+  background: #ffffe1; border: solid #000; border-width: 0 1px 1px 0;
+  transform: rotate(45deg) skew(8deg, 8deg);
+}
+#balloon .bl-head { display: flex; align-items: center; margin-bottom: 5px; }
+#balloon .bl-head img { width: 16px; height: 16px; margin-right: 6px; }
+#balloon .bl-head b { flex: 1; font-weight: bold; }
+#balloon .bl-x {
+  width: 14px; height: 14px; position: relative; flex: none;
+  border: 1px solid #b8b08a; border-radius: 2px; background: #fffdf0;
+}
+#balloon .bl-x::before, #balloon .bl-x::after {
+  content: ''; position: absolute; left: 5px; top: 1px; width: 1px; height: 10px; background: #6b6547;
+}
+#balloon .bl-x::before { transform: rotate(45deg); }
+#balloon .bl-x::after { transform: rotate(-45deg); }
+#balloon .bl-body { line-height: 17px; color: #222; }
+
+/* ============================================================
+   右键菜单（XP 桌面那种白底 + 左侧蓝条 + 悬停高亮）
+   ============================================================ */
+#ctx {
+  position: absolute; display: none; z-index: 950; width: 172px;
+  background: #fff; border: 1px solid #8a8a8a; padding: 3px 0;
+  box-shadow: 2px 2px 3px rgba(0,0,0,.28);
+  font: 12px SimSun, "宋体", serif; color: #000;
+}
+#ctx .cx-i {
+  position: relative; height: 21px; line-height: 21px; padding: 0 22px 0 26px;
+  display: flex; align-items: center; justify-content: space-between;
+  background: linear-gradient(90deg, #b6d3f0 0, #b6d3f0 22px, #fff 22px);  /* 左侧那条蓝色竖带 */
+}
+#ctx .cx-i.hot { background: #316ac5; color: #fff; }
+#ctx .cx-i i { width: 0; height: 0; border-left: 4px solid #000; border-top: 4px solid transparent;
+                border-bottom: 4px solid transparent; }
+#ctx .cx-i.hot i { border-left-color: #fff; }
+#ctx .cx-sep { height: 7px; margin: 2px 2px; border-top: 1px solid #d6d6d6; }
+
+/* ============================================================
+   「网络连接」窗口（XP 资源管理器那一套：地址栏 + 左侧任务窗格 + 右侧图标）
+   ============================================================ */
+#nc { background: #fff; font: 12px SimSun, "宋体", serif; color: #000; }
+.nc-addr {
+  display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px;
+  background: #ece9d8; border-bottom: 1px solid #aca899;
+}
+.nc-addr span { display: inline-flex; align-items: center; justify-content: center;
+                width: 20px; height: 18px; border: 1px solid #b8b4a0; background: #f6f4ea; color: #555; }
+.nc-addr .nc-crumb {
+  flex: 1; width: auto; justify-content: flex-start; height: 18px; padding: 0 5px;
+  background: #fff; border: 1px solid #7f9db9; color: #000; white-space: nowrap; overflow: hidden;
+}
+.nc-addr .nc-crumb b { font-weight: normal; }
+.nc-main { display: flex; height: 292px; }
+.nc-side { width: 176px; padding: 10px 8px; background: #6b93c6;
+           background: linear-gradient(180deg, #7ba1cf, #5f86bc); }
+.nc-box { margin-bottom: 12px; border-radius: 3px; overflow: hidden; background: #d6dff0; }
+.nc-bt { height: 20px; line-height: 20px; padding: 0 8px; color: #215dc6; font-weight: bold;
+         background: linear-gradient(90deg, #fff, #c7d4ee); }
+.nc-li { height: 19px; line-height: 19px; padding: 0 8px; color: #215dc6; }
+.nc-dt { padding: 5px 8px; line-height: 16px; color: #333; }
+.nc-list { flex: 1; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px;
+           background: #fff; }
+.nc-ic { display: flex; align-items: center; gap: 10px; width: 210px; padding: 4px 6px; }
+.nc-ic img { width: 32px; height: 32px; }
+.nc-ic b { display: block; font-weight: normal; }
+.nc-ic span { color: #777; }
+.nc-ic.sel { background: #316ac5; color: #fff; }
+.nc-ic.sel span { color: #dfe9ff; }

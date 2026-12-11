@@ -202,8 +202,7 @@ var SCRIPT = [
 
   { t: 5.4,  act: 'type',  on: 'chat-input', segs: [
       { py: 'zai', ch: '在' }, { raw: ' ' }, { py: 'ni', ch: '你' }, { py: 'hao', ch: '好' }
-    ], dict: DICT, seed: 11, typo: 0 },
-  { t: 8.5,  act: 'click', on: 'chat-send', clock: '21:38:11' },
+    ], dict: DICT, seed: 11, typo: 0, sendAt: 8.5, clock: '21:38:11' },
 
   { t: 9.9,  act: 'msg',   who: 'peer', text: '你那边下雾了吗', clock: '21:38:15' },
 
@@ -244,8 +243,7 @@ var SCRIPT = [
   { t: 34.8, act: 'click', on: 'chat-input' },
   { t: 35.0, act: 'type',  on: 'chat-input', segs: [
       { py: 'zen', ch: '怎' }, { py: 'me', ch: '么' }, { py: 'le', ch: '了' }
-    ], dict: DICT, seed: 23, typo: 0 },
-  { t: 35.1, act: 'click', on: 'chat-send', clock: '21:38:58', after: 'chat-input', delay: 0.4 },
+    ], dict: DICT, seed: 23, typo: 0, sendDelay: 0.4, clock: '21:38:58' },
 
   { t: 40.0, act: 'msg',   who: 'peer', text: '我在。', clock: '21:39:00' },
 
@@ -290,40 +288,19 @@ var CAMERA = [
  *     音频/视频文件关联图标（千千静听 fileassoc、暴风 StormRes.dll）
  *   注意：安装包 stub 的图标（纸箱、显示器+光盘）不是软件主图标，不能用。
  * --------------------------------------------------------------- */
-var ICONS = [
-  /* —— 第一列：系统图标（装机自带）+ 常用工具 —— */
-  { id: 'ic-mydoc',   img: ICON + 'mydoc.png',          label: '我的文档',   x: 8,  y: 8   },
-  { id: 'ic-mycomp',  img: ICON + 'mycomputer.png',     label: '我的电脑',   x: 8,  y: 78  },
-  { id: 'ic-net',     img: ICON + 'network.png',        label: '网上邻居',   x: 8,  y: 148 },
-  { id: 'ic-recycle', img: ICON + 'recycle_empty.png',  label: '回收站',     x: 8,  y: 218 },
-  { id: 'ic-rar',     img: ICON + 'winrar.svg',         label: 'WinRAR',     x: 8,  y: 288 },
-  { id: 'ic-360',     img: ICON + '360safe_main.png',   label: '360安全卫士', x: 8, y: 358 },
-  { id: 'ic-wow',     img: ICON + 'wow.svg',            label: '魔兽世界',   x: 8,  y: 428 },
-
-  /* —— 第二列：上网与聊天 —— */
-  { id: 'ic-qq',      img: ICON + 'qq.png',             label: 'OO2008',     x: 86, y: 8   },
-  { id: 'ic-ie',      img: ICON + 'ie.png',             label: 'Internet Explorer', x: 86, y: 78 },
-  { id: 'ic-qzone',   img: ICON + 'qzone.png',          label: 'OO空间',     x: 86, y: 148 },
-  { id: 'ic-qqgame',  img: ICON + 'qqgame.png',         label: 'OO游戏',     x: 86, y: 218 },
-
-  /* —— 第三列：影音与下载（窗口常驻区，被盖住也无妨） —— */
-  { id: 'ic-thunder', img: ICON + 'thunder5.png',       label: '迅雷5',      x: 86, y: 288 },
-  { id: 'ic-qqmusic', img: ICON + 'qqmusic.png',        label: 'OO音乐',     x: 86, y: 358 },
-  { id: 'ic-music',   img: ICON + 'ttplayer.png',       label: '千千静听',   x: 86, y: 428 },
-  { id: 'ic-storm',   img: ICON + 'storm.png',          label: '暴风影音',   x: 86, y: 498 },
-
-  /* —— 右侧：私人文件（2008 年桌面常堆这些）
-   *    x=936 这一列会被 OO 主面板（x=812 起）盖住，所以放在面板左侧的空白区 —— */
-  { id: 'ic-folder',  img: ICON + 'folder.png',         label: '新建文件夹', x: 700, y: 300 },
-  { id: 'ic-mp3',     img: ICON + 'file_mp3.png',       label: '晴天.mp3',   x: 700, y: 364 },
-  { id: 'ic-avi',     img: ICON + 'file_avi.png',       label: '电影.rmvb',  x: 700, y: 428 }
-];
+/* 桌面图标：走全剧共享的装机清单（episodes/desk-kit.js）。
+   阿哲是 2008 年普通男学生机：游戏 + 下载 + 影音 + 一堆私人文件。
+   要改他的桌面就改这一行，坐标不用手写。 */
+var ICONS = DESK.kit('student_boy', {
+  files: ['folder', 'mp3', 'avi'],
+  label: { folder: '新建文件夹', mp3: '晴天.mp3', avi: '电影.rmvb' }
+});
 
 /* ---------- 交给引擎 ---------- */
-var chatSkin   = Apps.chat({ peer: PEER, me: ME, title: PEER.name });
+var chatSkin   = Apps.chat({ peer: PEER, me: ME });
 var browserSkin = Apps.browser({ pages: PAGES, title: 'Internet Explorer' });
 var panelSkin  = Apps.panel({
-  me: ME, title: 'OO2008',
+  me: ME, title: ME.qq,   /* 真实 QQ 主面板标题栏显示的是自己的 QQ 号 */
   groups: [
     { name: '我的好友', open: true, members: [
       { key: 'xiaoman', name: PEER.name, sig: PEER.sig, avatar: PEER.avatar, status: 'online' },
@@ -336,7 +313,7 @@ var panelSkin  = Apps.panel({
   ]
 });
 
-window.EP01 = {
+window.defineEpisode('ep01', {
   title: '第 01 集（占位剧本 · 框架验证）',
   dur: 42,
   wallpaper: 'assets/wall.webp',
@@ -359,7 +336,7 @@ window.EP01 = {
     systemNote: '以上是打招呼的内容'
   },
   browser: {
-    win: 'br', urlField: 'br-url', titleSlot: 'br-title',
+    win: 'br', urlField: 'br-url', titleSlot: 'br-ttext',
     statusSlot: 'br-status', backSlot: 'br-back', fwdSlot: 'br-fwd',
     loadDelay: 0.45, home: URL_HOME
   },
@@ -369,6 +346,18 @@ window.EP01 = {
     return m;
   })(),
   script: SCRIPT,
-  camera: CAMERA
-};
+  camera: CAMERA,
+  /* 关键帧截图点（node shot.js ep01 用；不写就用 shot.js 里的默认表） */
+  shots: [
+    { t: 0.5,  name: 'a_desktop' },
+    { t: 6.6,  name: 'b_typing' },
+    { t: 10.0, name: 'c_chat' },
+    { t: 16.2, name: 'd_search_typing' },
+    { t: 19.6, name: 'e_result' },
+    { t: 22.6, name: 'f_board' },
+    { t: 26.4, name: 'g_post' },
+    { t: 32.5, name: 'h_garble' },
+    { t: 41.5, name: 'i_end' }
+  ]
+});
 })();

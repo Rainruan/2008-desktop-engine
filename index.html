@@ -6,12 +6,31 @@
 <link rel="stylesheet" href="engine/desktop.css">
 </head>
 <body>
+<script src="assets/ime/pinyin.js"></script>
+<script src="engine/episode.js"></script>
+<script src="episodes/desk-kit.js"></script>
+<script src="engine/ime.js"></script>
+<script src="engine/screen.js"></script>
+<script src="engine/boot.js"></script>
 <script src="engine/desktop.js"></script>
 <script src="engine/apps.js"></script>
-<script src="episodes/ep01.js"></script>
+<script src="engine/windows.js"></script>
 <script>
-  /* 换一集只改上面那一行 episodes/*.js，引擎和皮肤不动 */
-  DesktopEngine.start(window.EP01);
+/* 集由 URL 决定：index.html?ep=ep02
+ * 一个角色 / 一台机器 = 一集；默认 ep01。 */
+(function () {
+  var ep = (new URLSearchParams(location.search)).get('ep') || 'ep01';
+  var s = document.createElement('script');
+  s.src = 'episodes/' + ep + '.js';
+  s.onload = function () {
+    var cfg = window.EPISODES[ep];
+    if (!cfg) { document.body.innerHTML = '<pre>没有这一集：' + ep + '</pre>'; return; }
+    IME.load(window.IME_DICT);        /* 通用拼音索引：剧本只写字，不再写词典 */
+    DesktopEngine.start(cfg);
+  };
+  s.onerror = function () { document.body.innerHTML = '<pre>加载不了 episodes/' + ep + '.js</pre>'; };
+  document.body.appendChild(s);
+})();
 </script>
 </body>
 </html>

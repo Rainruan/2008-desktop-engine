@@ -57,17 +57,21 @@ ff ? ok('ffmpeg: ' + ff) : no('找不到 ffmpeg', 'npm install（@ffmpeg-install
 
 console.log('\n[5] 关键文件');
 ['index.html', 'engine/desktop.js', 'engine/desktop.css', 'engine/apps.js',
- 'episodes/ep01.js', 'assets/wall.webp', '素材/声音/QQ/qq_msg.wav',
- '素材/声音/键盘/key_a.wav'].forEach(f => {
+ 'engine/episode.js', 'assets/wall.webp', 'assets/avatars/NEWFACE-094.png',
+ '素材/声音/QQ/qq_msg.wav', '素材/声音/键盘/key_a.wav'].forEach(f => {
   fs.existsSync(path.join(__dirname, f)) ? ok(f) : no('缺 ' + f, '压缩包不完整，重新解压');
 });
 
-console.log('\n[6] 剧本');
-try {
-  const s = fs.readFileSync(path.join(__dirname, 'episodes/ep01.js'), 'utf8');
-  const m = s.match(/^\s{2}dur:\s*([\d.]+)/m);
-  ok('ep01 dur = ' + (m ? m[1] + 's' : '?') + '，窗口 ' + ((s.match(/act:\s*'/g) || []).length) + ' 个动作');
-} catch (e) { no('剧本读不出来', e.message); }
+console.log('\n[6] 剧集');
+const epDir = path.join(__dirname, 'episodes');
+fs.readdirSync(epDir).filter(f => /^ep[\w-]*\.js$/.test(f)).sort().forEach(f => {
+  try {
+    const s = fs.readFileSync(path.join(epDir, f), 'utf8');
+    const m = s.match(/^\s{2}dur:\s*([\d.]+)/m);
+    ok(f.padEnd(16) + ' dur = ' + (m ? m[1] + 's' : '?') + '，' +
+       ((s.match(/act:\s*'/g) || []).length) + ' 个动作');
+  } catch (e) { no(f + ' 读不出来', e.message); }
+});
 
 console.log(bad === 0
   ? '\n全部通过。下一步：node shot.js 出关键帧，node render.js 出片。\n'
