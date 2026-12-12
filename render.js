@@ -6,6 +6,8 @@
  *   node render.js --ep ep02                渲染另一集（＝另一台机器／另一个角色）
  *   node render.js --from 10 --to 20        只渲染某一段（改一句台词只重渲这一段）
  *   node render.js --preview                快速预览（低帧率、低质量）
+ *   node render.js --no-keep                渲完把这一段截的帧删掉（验片用，别攒 7G）
+ *   node render.js --remix                  帧不动，只重做混音和编码（10 秒出片）
  *   node render.js --film 分镜/f01.js        按分镜表逐段渲染再拼成一条成片
  *
  * 管线顺序（顺序不能换）：
@@ -46,6 +48,11 @@ const PREVIEW = argv.includes('--preview');
 /* --remix：帧不动，只重做混音和编码。
    改一句环境声、加一个音效，不该等 17 分钟重新逐帧截图。 */
 const REMIX = argv.includes('--remix');
+/* --no-keep：渲完把这一段截下来的帧删掉。
+   一集 428 秒 = 12860 张 png ≈ 7GB，出个样片就攒一份，攒几次就几十 G。
+   平时验片用 --no-keep，定稿要留帧再跑一次（或干脆用 --remix 从成片换音轨）。
+   注意：它和 --remix 是反的——remix 靠现成的帧，no-keep 用完就删。 */
+const KEEP = !argv.includes('--no-keep');
 const FILM = arg('film', null);
 const OUT_DIR = path.resolve(__dirname, '成片');
 const CACHE_ROOT = path.resolve(__dirname, '帧缓存');
@@ -373,6 +380,27 @@ function buildAudio(ep, t0, t1, wavPath) {
   console.log(`  混音：${placed} 个音效${looped ? ' + ' + looped + ' 条环境声' : ''} → ${path.basename(wavPath)}`);
 }
 
+/* ---------- 渲完清帧（--no-keep） ----------
+ * 一集 428 秒是 12860 张 png，7GB 左右。验片的时候一天渲十几次样片，
+ * 帧缓存能攒到二十几个 G，而这些都是"下一次重截就有"的东西。
+ * 只删这一段自己的帧（f0…f1），别的段留着不动——它们是别的范围的缓存。
+ */
+function pruneFrames(dir, t0, t1) {
+  if (!fs.existsSync(dir)) return;
+  const a = Math.round(t0 * FPS), b = Math.round(t1 * FPS);
+  let n = 0, bytes = 0;
+  for (let i = a; i <= b; i++) {
+    const f = path.join(dir, 'f' + String(i).padStart(6, '0') + '.png');
+    if (!fs.existsSync(f)) continue;
+    bytes += fs.statSync(f).size;
+    fs.unlinkSync(f); n++;
+  }
+  const wav = path.join(dir, 'audio.wav');
+  if (fs.existsSync(wav)) { bytes += fs.statSync(wav).size; fs.unlinkSync(wav); }
+  const mb = (bytes / 1048576).toFixed(0);
+  console.log(`  已清帧：${n} 张 + audio.wav（--no-keep，省 ${mb} MB）`);
+}
+
 /* ---------- 渲染一段 ---------- */
 async function renderSegment(ep, t0, t1, opt) {
   opt = opt || {};
@@ -472,6 +500,8 @@ async function renderSegment(ep, t0, t1, opt) {
 
   const mb = (fs.statSync(outFile).size / 1048576).toFixed(2);
   console.log(`  段完成：${path.basename(outFile)}（${mb} MB）`);
+  /* 成片已经落在 成片/ 了，帧留着只剩占地方 */
+  if (!KEEP) pruneFrames(dir, t0, t1);
   return outFile;
 }
 
