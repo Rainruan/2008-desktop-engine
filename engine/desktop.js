@@ -491,7 +491,12 @@ function pushPath(p0, p1, t0, t1, seed, opts) {
   var r = rng(seed);
   var dx = p1.x - p0.x, dy = p1.y - p0.y, dist = Math.sqrt(dx*dx + dy*dy);
   var n = Math.max(2, Math.round((t1 - t0) * 60));
-  var arcK = opts.arc === 0 ? 0 : (dist < 40 ? 0 : (r() - 0.5) * 0.36 * Math.min(1, dist / 260));
+  /* 弧的弯度：原片量到中位侧偏 2.3% 距离、p90 13%，而原来写死 0.36 意味着
+     中位 4.5%、最大 9%——引擎画的弧一直是实测的两倍弯。系数 = 8×侧偏中位，
+     0.023 进去就是 0.18。真人走鼠标几乎是直线，稍微鼓一点。 */
+  var hp = window.HUMAN && window.HUMAN.path;
+  var arcC = (hp && hp.latMedian > 0) ? Math.min(0.40, hp.latMedian * 8) : 0.36;
+  var arcK = opts.arc === 0 ? 0 : (dist < 40 ? 0 : (r() - 0.5) * arcC * Math.min(1, dist / 260));
   var nx = dist ? -dy / dist : 0, ny = dist ? dx / dist : 0;
   var c = { x: (p0.x + p1.x) / 2 + nx * dist * arcK, y: (p0.y + p1.y) / 2 + ny * dist * arcK };
   var over = (opts.over === 0 || dist < 110) ? 0 : dist * (0.012 + r() * 0.03);
@@ -783,10 +788,26 @@ function build() {
      原来不管多远都是 0.26 秒飞过去：那不是人在用电脑，是在做演示。
      现在按 0.30 + 距离/820 估，夹在 0.34~1.15 秒之间；
      cfg.mouseSpeed 可以整体调快调慢（1 = 正常，1.4 = 急，0.75 = 慢）。 */
-  function humanDur(dist, speed) {
+  function humanDur(dist, speed, seed) {
     var d = 0.30 + dist / 820;
     if (d < 0.34) d = 0.34;
     if (d > 1.15) d = 1.15;
+    /* 时长抖动：从原片量出来的。同一段路，这个人这次 0.2 秒、下次 0.9 秒，
+       对数标准差 0.57（p10 0.49×，p90 1.82×）。以前的 humanDur 是确定性的，
+       300px 永远 0.66 秒——观众说不出哪里不对，但"每一段都走一样久"就是机器味。
+       用对数正态，往慢拖的那一侧尾巴更长（真手就是这样，不会往快爆）。
+       -s²/2 让中位数落在 0.85×，正好对上实测中位比值 0.85。
+       seed 必须确定性：renderAt 是纯函数，重渲同一秒不能变。 */
+    var H = (window.HUMAN && window.HUMAN.dur) || null;
+    var s = H && H.jitterSigma;
+    if (s > 0) {
+      var r = rng(seed || 1);
+      var u1 = Math.max(1e-9, r()), u2 = r();
+      var z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(6.283185307 * u2);
+      d = d * Math.exp(s * z - s * s / 2);
+      if (d < 0.13) d = 0.13;
+      if (d > 2.40) d = 2.40;
+    }
     return d * (speed || 1);
   }
   /* 速度旋钮：数字倍率，或手感名。剧本里【每一条】动作都能带 speed，
@@ -805,7 +826,7 @@ function build() {
        宁可晚一点点出发，也不让路径点变成乱序。 */
     if (tArrive < lastT + 0.10) tArrive = lastT + 0.10;
     var dist = Math.sqrt((pt.x - cur.x) * (pt.x - cur.x) + (pt.y - cur.y) * (pt.y - cur.y));
-    var want = dur || humanDur(dist, opts.speed);
+    var want = dur || humanDur(dist, opts.speed, 7000 + seq * 131);
     /* 上一件事之后只剩这么点时间，就只走这么点——宁可走快一点，也不让两段路叠在一起 */
     var gap = tArrive - lastT;
     if (gap < 0.12) gap = 0.12;
@@ -1104,6 +1125,22 @@ function build() {
          这一步在 build 里做一次，genKeys 拿到的仍然是老的 {py,ch} 数组——
          下游一行没改，老的 segs 写法继续有效（两条路并存，不是替换）。 */
       if (!a.segs && a.text) a.segs = segsOfText(a.text);
+      /* 打字速度：原片 16 句量到中位 2.0 字/秒（p10 1.33、p90 2.5）。
+         剧本里手写的 gap 换算出来是 3.4~15 字/秒，一句"一闪就打完"。
+         但这台开关默认关着，原因不是技术：按 2 字/秒重排，ep01 第二半段
+         有 5 句话会冲出原来的窗口（那几段是绝对时间锁死的），整片要重排 +15 秒左右。
+         那是重新分镜，不是换参数。等剧本排过一轮再打开 cfg.typingCps。
+         只对中文生效——网址、密码是一键一字符，保持剧本的 gap 原样。
+         剧本给了 dur 或 cps 就以剧本为准。 */
+      if (a.dur === undefined && a.text && /[\u4e00-\u9fa5]/.test(a.text)) {
+        var ht = window.HUMAN && window.HUMAN.typing;
+        var cps = a.cps || (cfg.typingCps ? (ht && ht.cps) : 0);
+        if (cps > 0 && ht && ht.p10 > 0) {
+          var rt = rng(9100 + TYPES.length * 77);
+          var lo = Math.log(ht.p10 / ht.cps), hi = Math.log(ht.p90 / ht.cps);
+          a.dur = (a.text.length / cps) * Math.exp(lo + rt() * (hi - lo));
+        }
+      }
       /* 往地址栏打字 = 全选后覆盖（真浏览器点一下地址栏就是全选）。
          不先清掉，第二次输入的网址会接在第一次后面，变成
          "www.17137.com/www.baidoo.com/…" 这种四不像，然后白屏。
