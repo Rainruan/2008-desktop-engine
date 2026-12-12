@@ -48,8 +48,8 @@ function chat(o) {
     '<div id="cmain"><div id="left-col">' +
       '<div id="log">' +
         '<div id="loghead">' +
-          '<img src="' + (peer.avatar || ICON + 'qq.png') + '">' +
-          '<span class="hname">' + esc(peer.name || '') + '</span>' +
+          '<img class="' + (peer.status === 'off' ? 'off' : '') + '" src="' + (peer.avatar || ICON + 'qq.png') + '">' +
+          '<span class="hname' + (peer.status === 'off' ? ' off' : '') + '">' + esc(peer.name || '') + '</span>' +
           '<span class="hqq">(' + esc(peer.qq || '') + ')</span>' +
         '</div>' +
         '<div id="chat-msgs"></div>' +
@@ -252,6 +252,17 @@ function browser(o) {
     '<div id="braddr"><span class="lbl">地址(D)</span>' +
       '<div class="addr" id="br-url"></div>' +
       '<span class="go"><i>→</i>转到</span></div>' +
+    /* 地址栏历史下拉：点一下地址栏右边那个小箭头，列出这台机器搜过什么。
+       一个字都不用演——历史记录自己会说话。 */
+    (function () {
+      if (!o.hist || !o.hist.length) return '';
+      var h = '';
+      for (var hi = 0; hi < o.hist.length; hi++) {
+        h += '<div class="ie-hi" id="ie-hi-' + hi + '" data-href="' + esc(o.hist[hi].url || '') + '">' +
+               '<img src="' + ICON + 'ie.png">' + esc(o.hist[hi].text) + '</div>';
+      }
+      return '<div id="ie-hist">' + h + '</div>';
+    })() +
     '<div id="brpage"' + (o.pageH ? ' style="height:' + o.pageH + 'px"' : '') + '>' + pages + '</div>' +
     '<div id="brstatus"><span id="br-status"></span><span class="lock"></span></div>';
 
@@ -260,9 +271,22 @@ function browser(o) {
     icon: o.icon || ICON + 'ie.png',
     /* 2008 年的中文网页基本都是 GB2312 —— 这就是"乱码"能被当成正常的原因 */
     enc: o.enc || 'gbk',
+    cls: 'chrome-ie',
     w: o.w || 600,
+    h: o.h || 0,
     html: html,
-    handles: { 'br-url': true, 'br-back': true, 'br-fwd': true, 'ie-m-view': true, 'ie-mi-enc': true }
+    handles: (function () {
+      var h = { 'br-url': true, 'br-back': true, 'br-fwd': true, 'ie-m-view': true, 'ie-mi-enc': true };
+      (o.hist || []).forEach(function (x, i) { h['ie-hi-' + i] = true; });
+      return h;
+    })(),
+    /* 历史下拉的开合由剧本的 {act:'hist'} 驱动，皮肤只负责显隐。 */
+    frame: function (t) {
+      var box = document.getElementById('ie-hist');
+      if (!box) return;
+      var on = window.histAt ? window.histAt('br', t) : false;
+      if (box.style.display !== (on ? 'block' : 'none')) box.style.display = on ? 'block' : 'none';
+    }
   };
 }
 
@@ -276,14 +300,23 @@ function panel(o) {
 
   var list = '';
   (o.groups || []).forEach(function (g) {
+    var mem = g.members || [];
+    /* 组标题的 (a/b) 是「在线 / 全部」，不是「已展开 / 全部」。
+       原片里 "兄弟们 (4/5)" 就是一个灰着，这数字本身会说话。 */
+    var online = 0;
+    mem.forEach(function (m) { if ((m.status || 'online') !== 'off') online++; });
     list += '<div class="grp"><img src="' + ICON + (g.open ? 'folder.png' : 'folder.png') + '">' +
-            esc(g.name) + ' (' + (g.members || []).length + '/' + (g.members || []).length + ')</div>';
-    (g.members || []).forEach(function (m) {
-      list += '<div class="bud" id="bud-' + m.key + '">' +
+            esc(g.name) + ' (' + online + '/' + (g.total === undefined ? mem.length : g.total) + ')</div>';
+    mem.forEach(function (m) {
+      /* 行里不再挂状态小图标：2008 版的好友列表本来就没有这一列
+         （对照 原片参照帧/crop_qq.jpg），离线只靠头像变灰 + 名字变灰。
+         以前这里按 st_<status>.png 取图，包里只有 st_online.png，
+         离线/忙碌全是 404 破图。 */
+      var off = (m.status === 'off');
+      list += '<div class="bud' + (off ? ' off' : '') + '" id="bud-' + m.key + '">' +
                 '<img class="av" src="' + (m.avatar || ICON + 'qq.png') + '">' +
                 '<div class="bi"><div class="bn">' + esc(m.name) + '</div>' +
                 '<div class="bs">' + esc(m.sig || '') + '</div></div>' +
-                '<img src="' + ICON + 'st_' + (m.status || 'online') + '.png" style="width:12px;height:12px;margin-left:auto">' +
               '</div>';
     });
   });
@@ -373,8 +406,10 @@ function ttHash(a, b) {
 }
 function ttSpectrum(cv, seed, pos) {
   var ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
-  ctx.clearRect(0, 0, W, H);
-  var n = 26, gap = 2, bw = (W - gap * (n - 1)) / n;
+  /* 运行时这块是被程序整个盖住的——皮肤上印的示意格子只在没播放时看得见，
+     所以先铺一层和皮肤内区一样的深绿，再画柱子，否则两套图谱叠在一起会花。 */
+  /* 底色交给 CSS（就是原片那块像素），画布保持透明，免得出现矩形边 */
+  var n = 24, gap = 1, bw = (W - gap * (n - 1)) / n;
   var beat = Math.floor(pos * 6), mix = (pos * 6) - beat;
   for (var i = 0; i < n; i++) {
     var k = i / (n - 1);
@@ -383,74 +418,83 @@ function ttSpectrum(cv, seed, pos) {
     var r2 = ttHash(i + seed * 7.3, beat + 1);
     var r = r1 * (1 - mix) + r2 * mix;
     var v = (0.20 + 0.80 * base) * (0.34 + 0.66 * r);
-    v *= 0.92 + 0.08 * Math.sin(pos * 2.7 + i * 0.85);
+    v *= (0.92 + 0.08 * Math.sin(pos * 2.7 + i * 0.85)) * 0.86;   /* 别顶满槽，留出起伏 */
     if (v < 0.035) v = 0.035;
     var h = Math.max(2, Math.min(H, v * H));
     var x = i * (bw + gap);
     var g = ctx.createLinearGradient(0, H - h, 0, H);
-    g.addColorStop(0, 'rgba(196,248,255,0.96)');
-    g.addColorStop(0.55, 'rgba(58,198,226,0.94)');
-    g.addColorStop(1, 'rgba(18,116,146,0.88)');
+    g.addColorStop(0, 'rgba(150,232,255,0.98)');
+    g.addColorStop(0.45, 'rgba(64,206,236,0.98)');
+    g.addColorStop(1, 'rgba(26,146,190,0.96)');
     ctx.fillStyle = g;
     ctx.fillRect(x, H - h, bw, h);
   }
 }
 
+/* ---------- 千千静听 · 主控窗（原片像素做壳） ----------
+ * 素材包里没有这套默认皮肤的真位图（06-千千静听/README.md 已注明：嵌在主程序里），
+ * 所以壳直接从原片取：assets/tt-default-player.png = 原片 57.0s 那帧 crop 366×186。
+ * 原片这个镜头本身就是一张静态画面（56.0s 与 57.0s 逐像素相同，平均差 0.00），
+ * 所以这 366×186 就是这套皮肤能拿到的最高保真来源。
+ * 图上印死的字（歌名、时钟、桌面透字 jadesprt 水印、鼠标）已擦掉：
+ * 歌名 / 进度槽用同一行相邻区域的真像素平移覆盖，时钟用 delogo，水印用分列贴片。
+ * DOM 只填必须动的东西：歌名、时钟、频谱、进度。 */
 function ttplayer(o) {
   o = o || {};
   var songs = o.songs || TT_SONGS;
+  var s0 = songs[0];
   var html =
-    '<div id="ttp">' +
-      '<div id="tt-name">' + esc(songs[0].a + ' - ' + songs[0].n) + '</div>' +
-      '<div id="tt-prog"><div id="tt-prog-fill"></div><i id="tt-prog-knob"></i></div>' +
-      '<div id="tt-mid">' +
-        '<canvas id="tt-spec" width="168" height="50"></canvas>' +
-        '<div id="tt-right">' +
-          '<div id="tt-time">00:00</div>' +
-          '<div id="tt-meta"><span>stereo</span><span id="tt-state">停止</span></div>' +
-          '<div id="tt-tabs"><b id="tt-pl">PL</b><b id="tt-eq">EQ</b><b id="tt-lrc">LRC</b></div>' +
-        '</div>' +
-      '</div>' +
-      '<div id="tt-ctl">' +
-        '<span class="ttb" id="tt-prev"><i></i></span>' +
-        '<span class="ttb big" id="tt-play"><i></i></span>' +
-        '<span class="ttb" id="tt-pause"><i></i><i></i></span>' +
-        '<span class="ttb" id="tt-stop"><i></i></span>' +
-        '<span class="ttb" id="tt-next"><i></i><i></i></span>' +
-        '<div id="tt-vol"><i class="spk"></i><div class="vbar"><div class="vfill"></div><i class="vknob"></i></div></div>' +
-      '</div>' +
+    '<div id="ttp" class="real">' +
+      '<div id="tt-name">' + esc(s0.a + ' - ' + s0.n) + '</div>' +
+      /* 频谱：原片那一格本身就是这张脸上印着的柱形（原片此处逐像素静止），
+         所以只留一个透明占位，让 CSS 背景里的原片像素原样露出来，不叠假柱子 */
+      '<div id="tt-spec"></div>' +
+      '<div id="tt-time">00:00</div>' +
+      '<div id="tt-prog"><div id="tt-prog-fill"></div></div>' +
+      /* 「下一曲」这一格在原片里被鼠标压着，擦不干净，所以整格重画（含高亮） */
+      '<i id="tt-next"><svg viewBox="0 0 15 12">' +
+        '<polygon points="1,1 6,6 1,11"/><polygon points="7.5,1 12.5,6 7.5,11"/>' +
+        '<rect x="13" y="1" width="1.6" height="10"/></svg></i>' +
+      '<i class="tt-hot" id="tt-play"></i>' +
+      '<i class="tt-hot" id="tt-prev"></i>' +
+      '<i class="tt-hot" id="tt-stop"></i>' +
+      '<i class="tt-hot" id="tt-min"></i>' +
+      '<i class="tt-hot" id="tt-x"></i>' +
     '</div>';
 
   return {
-    title: '千千静聆',
+    title: '千千静听',
     icon: ICON + 'ttplayer.png',
-    cls: 'chrome-tt',
-    w: o.w || 286,
+    chrome: false,
+    task: true,
+    cls: 'tt-real',
+    w: o.w || 550,
+    h: o.h || 279,
     html: html,
-    handles: { 'tt-play': true, 'tt-pause': true, 'tt-prev': true, 'tt-next': true,
-               'tt-stop': true, 'tt-pl': true, 'tt-name': true },
+    handles: { 'tt-play': true, 'tt-prev': true, 'tt-next': true, 'tt-stop': true,
+               'tt-name': true, 'tt-x': true, 'tt-min': true },
     frame: function (t) {
       var st = window.TTState ? window.TTState(t) : { idx: 0, pos: 0, playing: false };
-      var i = Math.min(st.idx, songs.length - 1);
+      var i = Math.max(0, Math.min(st.idx, songs.length - 1));
       var s = songs[i];
       var pos = Math.min(st.pos, s.d);
       var eN = document.getElementById('tt-name');
       var label = s.a + ' - ' + s.n;
       if (eN && eN.textContent !== label) eN.textContent = label;
-      var eF = document.getElementById('tt-prog-fill'), eK = document.getElementById('tt-prog-knob');
+      var eF = document.getElementById('tt-prog-fill');
       var p = s.d ? pos / s.d : 0;
       if (eF) eF.style.width = (p * 100).toFixed(2) + '%';
-      if (eK) eK.style.left = (p * 100).toFixed(2) + '%';
-      var eT = document.getElementById('tt-time'), eS = document.getElementById('tt-state');
+      var eT = document.getElementById('tt-time');
       if (eT) eT.textContent = ttMMSS(pos);
-      if (eS) eS.textContent = st.playing ? '播放' : (pos > 0 ? '暂停' : '停止');
-      var cv = document.getElementById('tt-spec');
-      if (cv) ttSpectrum(cv, i + 3, pos);
+
     }
   };
 }
 
-/* 播放列表单独一个窗口（千千静听本来就是一个播放器 + 一个列表两个窗） */
+/* ---------- 千千静听 · 播放列表窗（同上，原片像素做壳） ----------
+ * assets/tt-default-list.png = 原片同帧 crop 366×158：标题条、工具栏、滚动条、
+ * 左右玻璃边框全是真像素。只有中间的行区被色块盖掉重画——原片每行是纯色
+ * #16343e + 一条分隔线，选中行是 #5495ba 渐变，用相同的值铺，看不出接缝。 */
 function ttlist(o) {
   o = o || {};
   var songs = o.songs || TT_SONGS;
@@ -462,24 +506,24 @@ function ttlist(o) {
               '<span class="du">' + ttMMSS(songs[i].d) + '</span>' +
             '</div>';
   }
+
   var html =
-    '<div id="tl">' +
-      '<div id="tl-bar">' +
-        '<b>添加</b><b>删除</b><b>列表</b><b>排序</b><b>查找</b><b>编辑</b><b>模式</b>' +
-      '</div>' +
-      '<div id="tl-body">' +
-        '<div id="tl-list">' + rows + '</div>' +
-        '<div id="tl-sb"><i></i></div>' +
-      '</div>' +
+    '<div id="tl" class="real">' +
+      '<div id="tl-body"><div id="tl-list">' + rows + '</div></div>' +
+      '<i class="tt-hot" id="tl-x"></i>' +
     '</div>';
-  var handles = {};
+
+  var handles = { 'tl-x': true };
   for (var j = 0; j < songs.length; j++) handles['tl-row-' + j] = true;
 
   return {
     title: '播放列表',
     icon: ICON + 'ttplayer.png',
-    cls: 'chrome-tt',
-    w: o.w || 286,
+    chrome: false,
+    task: false,
+    cls: 'tt-real',
+    w: o.w || 550,
+    h: o.h || 237,
     html: html,
     handles: handles,
     frame: function (t) {
@@ -490,20 +534,6 @@ function ttlist(o) {
         if (!e) continue;
         var on = (k === i);
         if (e.classList.contains('on') !== on) e.classList.toggle('on', on);
-      }
-      /* 选中的行要是滚出了可见区，就把它滚进来（真列表就是这么跟手的） */
-      var list = document.getElementById('tl-list');
-      var cur = document.getElementById('tl-row-' + i);
-      if (list && cur) {
-        var top = cur.offsetTop, h = cur.offsetHeight;
-        if (top < list.scrollTop) list.scrollTop = top;
-        else if (top + h > list.scrollTop + list.clientHeight) list.scrollTop = top + h - list.clientHeight;
-        var sb = document.querySelector('#tl-sb i');
-        if (sb) {
-          var max = list.scrollHeight - list.clientHeight;
-          var r = max > 0 ? Math.min(1, Math.max(0, list.scrollTop / max)) : 0;
-          sb.style.top = (2 + Math.round(r * (158 - 46))) + 'px';   /* 轨道 158 / 拇指 46 */
-        }
       }
     }
   };
@@ -620,7 +650,399 @@ function netconn(o) {
   };
 }
 
+/* ---------- 通用过程仪表（"过程轨道"的显示器） ----------
+ * 它不是某个真实软件的仿制。这一版只回答一个问题：
+ *   「进度停在 99.9 不动的那 12 秒，观众看得下去吗？」
+ * 真要做迅雷 5，把这个 frame() 的骨架搬过去——换皮不换骨。
+ *
+ * 行是纯字符串拼出来的静态 DOM，frame(t) 每帧只改数字和宽度，绝不重建容器：
+ * 每帧重建 innerHTML 会让选中态、滚动位置每帧丢一次，还白白喂浏览器几千个节点，
+ * 30fps × 60 秒就是十几万次。这是纯函数渲染能跑满帧率的前提。
+ *
+ * rows: [{ id, name, size, on, eta }]    id 就是 proc 轨道名
+ */
+function meter(o) {
+  o = o || {};
+  var rows = o.rows || [];
+  var html =
+    '<div class="mt">' +
+      '<div class="mt-hd">' +
+        '<span class="mt-c1">文件名</span><span class="mt-c2">大小</span>' +
+        '<span class="mt-c3">进度</span><span class="mt-c4">速度</span>' +
+        '<span class="mt-c5">状态</span>' +
+      '</div>' +
+      '<div class="mt-bd">' +
+      rows.map(function (r, i) {
+        var k = r.id || ('r' + i);
+        return '<div class="mt-row' + (r.on ? ' on' : '') + '" id="mt-r-' + k + '">' +
+            '<span class="mt-c1">' + esc(r.name) + '</span>' +
+            '<span class="mt-c2">' + esc(r.size || '') + '</span>' +
+            '<span class="mt-c3"><i class="mt-bar"><b id="mt-b-' + k + '"></b></i>' +
+              '<em id="mt-p-' + k + '">0.0%</em></span>' +
+            '<span class="mt-c4" id="mt-s-' + k + '">--</span>' +
+            '<span class="mt-c5" id="mt-t-' + k + '">等待</span>' +
+          '</div>';
+      }).join('') +
+      '</div>' +
+      '<div class="mt-ft"><span id="mt-total">总速度：0.0 KB/s</span>' +
+        '<span id="mt-left">剩余时间：--:--</span></div>' +
+    '</div>';
+  return {
+    title: o.title || '任务',
+    icon: o.icon,
+    w: o.w || 584,
+    h: o.h || (46 + rows.length * 21 + 26),
+    html: html,
+    frame: function (t) {
+      var sum = 0, any = false, pmin = 1;
+      rows.forEach(function (r, i) {
+        var k = r.id || ('r' + i);
+        var st = window.procAt ? window.procAt(k, t) : null;
+        var row = document.getElementById('mt-r-' + k);
+        /* 没有轨道又不是静态行 → 保持初始态（"等待"） */
+        if (!st) {
+          if (r.p === undefined) {
+            if (row && row.className.indexOf('on') < 0) row.className = 'mt-row';
+            return;
+          }
+          st = { p: r.p, sp: 0, st: r.st || '' };    /* 静态完成行（不用写 proc） */
+        }
+        any = true;
+        var p = (st.p === null || st.p === undefined) ? 0 : st.p;
+        if (p < pmin) pmin = p;
+        var bar = document.getElementById('mt-b-' + k);
+        if (bar) bar.style.width = (p * 100).toFixed(2) + '%';
+        var pct = document.getElementById('mt-p-' + k);
+        if (pct) pct.textContent = (p * 100).toFixed(1) + '%';
+        var sp = document.getElementById('mt-s-' + k);
+        if (sp) sp.textContent = (st.sp && st.sp > 0) ? st.sp.toFixed(1) + ' KB/s' : '--';
+        var ttl = document.getElementById('mt-t-' + k);
+        if (ttl) {
+          /* 状态文字的顺序就是"人怎么看"：进度满了才是完成，
+             速度为 0 但没满 → 已暂停（或卡住），速度 >0 才是下载中。 */
+          var txt = st.st || (p >= 1 ? '已完成' : (st.sp > 0 ? '下载中' : '已暂停'));
+          if (ttl.textContent !== txt) ttl.textContent = txt;
+        }
+        if (row) {
+          var cls = 'mt-row' + (r.on ? ' on' : '') + ((p >= 1 || st.st === '已完成') ? ' done' : '');
+          if (row.className !== cls) row.className = cls;
+        }
+        if (st.sp) sum += st.sp;
+      });
+      var tot = document.getElementById('mt-total');
+      if (tot) tot.textContent = '总速度：' + (any ? sum.toFixed(1) : '0.0') + ' KB/s';
+      var lf = document.getElementById('mt-left');
+      if (lf) lf.textContent = '剩余时间：' + (pmin >= 1 ? '--:--' : (o.eta || '3 天 4 小时'));
+    }
+  };
+}
+
+/* ---------- 记事本（XP 5.1 的结构，一行不多一行不少） ----------
+ * 菜单栏（文件 编辑 格式 查看 帮助）+ 白底文本区 + 状态栏。
+ * 三条不要动：
+ *  1. 行高 16px、字 12px 宋体，行距贴死。记事本一松就现代了。
+ *  2. 没有行号、没有语法染色、没有圆角滚动条。XP 记事本什么都没有。
+ *  3. 选中是 #316ac5 实底白字，只覆盖字本身，不占满整行。
+ *
+ * 文字来自 o.text（静态）。要改文本用窗口配置的 edits:[{t, text}]，
+ * 不要在 np-doc 上写 type——那会走"输入框"渲染，把整篇文档当成刚敲的一行覆盖掉。
+ * 选中/复制走剧本：{act:'sel', on:'np-doc', line:2} / {act:'copy', on:'np-doc'}。 */
+function notepad(o) {
+  o = o || {};
+  var w = o.w || 600, h = o.h || 400;
+  var html =
+    '<div id="np">' +
+      '<div id="np-menu"><b>文件(F)</b><b>编辑(E)</b><b>格式(O)</b><b>查看(V)</b><b>帮助(H)</b></div>' +
+      '<div id="np-doc"></div>' +
+      '<div id="np-status">' +
+        '<span id="np-lc">第 1 行，第 1 列</span>' +
+        '<span id="np-eol">Windows (CRLF)</span>' +
+        '<span id="np-enc">ANSI</span>' +
+      '</div>' +
+    '</div>';
+  var lastKey = '';
+  return {
+    title: (o.name || '无标题') + ' - 记事本',
+    cls: 'chrome-np',
+    icon: ICON + 'textfile.png',
+    w: w, h: h,
+    text: o.text || '',
+    edits: o.edits || null,     /* 引擎的 fieldSource 会读这两个字段 */
+    html: html,
+    frame: function (t) {
+      var box = document.getElementById('np-doc'); if (!box) return;
+      var src = window.textAt ? window.textAt('np-doc', t) : (o.text || '');
+      var sel = window.selAt ? window.selAt('np-doc', t, src.length) : null;
+      var key = src + '|' + (sel ? sel.a + ',' + sel.b : '-');
+      if (key === lastKey) return;                 /* 没变就别重建，省得滚动条跳 */
+      lastKey = key;
+      var lines = src.split('\n'), acc = 0, out = '';
+      for (var i = 0; i < lines.length; i++) {
+        var ln = lines[i], st = acc;
+        var body;
+        if (!sel) body = esc(ln);
+        else {
+          var a = Math.max(sel.a, st), b = Math.min(sel.b, st + ln.length);
+          body = (b <= a) ? esc(ln)
+            : esc(ln.slice(0, a - st)) +
+              '<span class="txt-sel">' + esc(ln.slice(a - st, b - st)) + '</span>' +
+              esc(ln.slice(b - st));
+        }
+        out += '<div class="np-l">' + (body === '' ? '&nbsp;' : body) + '</div>';
+        acc += ln.length + 1;
+      }
+      box.innerHTML = out;
+      var e = document.getElementById('np-lc');
+      if (e) {
+        var pos = sel ? sel.a : 0, bk = src.slice(0, pos).split('\n');
+        e.textContent = '第 ' + bk.length + ' 行，第 ' + (bk[bk.length - 1].length + 1) + ' 列';
+      }
+    }
+  };
+}
+
+/* ---------- 千千静聆 · 滚动歌词窗 ----------
+ * 这是"这首歌在唱什么"的窗口。桌面电影里歌词就是台词：
+ * 放《断桥残雪》和放《有没有人告诉你》，同一场戏的重量完全不同。
+ *
+ * 三条不要动：
+ *  1. 深蓝底（#0b1e3a 附近）、白字、当前行亮黄。千千静听默认皮肤就这配色。
+ *  2. 当前行居中，上下各 3 行渐淡——不是"高亮当前行、其余正常"。
+ *  3. 滚动的位移由播放位置算，不用 CSS transition：跟随真实时钟会飘，逐帧截图就废了。 */
+function ttlrc(o) {
+  o = o || {};
+  var lrc = o.lrc || [];
+  var w = o.w || 268, h = o.h || 380;
+  var LH = 22, VIS = Math.floor((h - 28) / LH);
+  var rows = '';
+  for (var i = 0; i < lrc.length; i++) rows += '<div class="lrc-l">' + esc(lrc[i].text) + '</div>';
+  var html =
+    '<div id="lrc-wrap">' +
+      '<div id="lrc-body"><div id="lrc-list" style="top:' + Math.round((h - 28) / 2) + 'px">' + rows + '</div></div>' +
+      '<div id="lrc-ft"><span id="lrc-song">' + esc(o.song || '') + '</span></div>' +
+    '</div>';
+  return {
+    title: '千千静聆 - 歌词',
+    icon: ICON + 'ttplayer.png',
+    cls: 'chrome-tt chrome-lrc',
+    w: w, h: h,
+    html: html,
+    frame: function (t) {
+      var list = document.getElementById('lrc-list'); if (!list) return;
+      var st = window.TTState ? window.TTState(t) : { pos: 0, playing: false };
+      var cur = 0;
+      for (var i = 0; i < lrc.length; i++) if (lrc[i].t <= st.pos) cur = i;
+      var kids = list.children;
+      for (var j = 0; j < kids.length; j++) {
+        var d = Math.abs(j - cur);
+        kids[j].className = 'lrc-l' + (j === cur ? ' on' : (d === 1 ? ' near' : (d === 2 ? ' far' : ' gone')));
+      }
+      list.style.transform = 'translateY(' + (-cur * LH) + 'px)';
+    }
+  };
+}
+
+/* ---------- 迅雷 5 桌面悬浮窗 ----------
+ * 为什么是悬浮窗，而不是迅雷主窗口：
+ *   这台机器上的迅雷**基本不打开**（用户定过：这些软件基本不会打开，只留图标）。
+ *   可 99.8% 必须被看见，否则整集没有题眼。
+ *   那怎么办？迅雷 5 挂在桌面角落的那个小条——它一直在那儿，你不用打开它。
+ *   而且这比"打开一个大窗口"更狠：他没在盯下载，是下载自己挂在桌面上。
+ *
+ * 三条不要动：
+ *  1. 分段绿块进度条（9px 格 / 2px 隔），不是连续渐变。
+ *  2. 百分比是这扇窗里唯一的粗体大字——全片的题眼就靠它停在那儿不动。
+ *  3. 无标题栏（chrome:false），不占任务栏。它从来就不占。
+ */
+function tfloat(o) {
+  o = o || {};
+  var html =
+    '<div id="tfl">' +
+      '<div id="tfl-top">' +
+        '<img src="' + ICON + 'thunder5.png">' +
+        '<span id="tfl-name">' + esc(o.name || '') + '</span>' +
+        '<span id="tfl-st"></span>' +
+      '</div>' +
+      '<div id="tfl-bar"><b id="tfl-fill"></b></div>' +
+      '<div id="tfl-ft"><span id="tfl-sp">0 KB/s</span>' +
+        '<span id="tfl-eta"></span>' +
+        '<span id="tfl-pct">0.0%</span></div>' +
+    '</div>';
+  return {
+    title: '迅雷 5',
+    icon: ICON + 'thunder5.png',
+    cls: 'tfl-win',
+    chrome: false,
+    w: o.w || 214, h: o.h || 66,
+    html: html,
+    handles: { tfl: true, 'tfl-bar': true, 'tfl-pct': true },
+    frame: function (t) {
+      var st = window.procAt ? window.procAt(o.proc || 'dl1', t) : null;
+      if (!st) return;
+      var p = (st.p === null || st.p === undefined) ? 0 : Math.max(0, Math.min(1, st.p));
+      var eF = document.getElementById('tfl-fill');
+      if (eF) eF.style.width = (p * 100).toFixed(1) + '%';
+      var eP = document.getElementById('tfl-pct');
+      /* 99.8% 要停在小数点后一位：少一位就变成 99%，多了尾数就跳得看不清 */
+      if (eP) eP.textContent = (p * 100).toFixed(p >= 1 ? 0 : 1) + '%';
+      var eS = document.getElementById('tfl-sp');
+      if (eS) eS.textContent = (st.sp > 0 ? st.sp.toFixed(1) : '0') + ' KB/s';
+      var eE = document.getElementById('tfl-eta');
+      if (eE) eE.textContent = p >= 1 ? '' : (st.sp > 0 ? (o.eta || '') : '');
+      var eT = document.getElementById('tfl-st');
+      if (eT) eT.textContent = st.st || '';
+    }
+  };
+}
+
+/* ---------- Windows Media Player ----------
+ * 暴风影音不在这台机器上（用户定过：第三方播放器基本不打开）。
+ * 但第 8 场需要"一个播放器打开了一个文件，然后打不开"——
+ * 那就用系统自带的 WMP：它本来就在，双击 avi 就是它。
+ *
+ * 这里只要两件事：**一块黑屏** 和 **一条控制条**。
+ * 黑屏里什么都不要写（写了"无法播放"就把后面那个错误框废了），
+ * 控制条必须是死的时间 `00:00 / 00:00`——它在说"没有内容"。
+ */
+function wmp(o) {
+  o = o || {};
+  var html =
+    '<div id="wmp">' +
+      '<div id="wmp-screen"></div>' +
+      '<div id="wmp-ctl">' +
+        '<div id="wmp-seek"><b id="wmp-seek-fill"></b></div>' +
+        '<div id="wmp-row">' +
+          '<span class="wmpb" id="wmp-play"><i></i></span>' +
+          '<span class="wmpb" id="wmp-pause"><i></i><i></i></span>' +
+          '<span class="wmpb" id="wmp-stop"><i></i></span>' +
+          '<span id="wmp-time">00:00 / 00:00</span>' +
+          '<span id="wmp-mode">就绪</span>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  return {
+    title: o.title || 'Windows Media Player',
+    icon: ICON + 'file_avi.png',
+    cls: 'chrome-wmp',
+    w: o.w || 480,
+    h: o.h || 360,
+    html: html,
+    frame: function (t) {
+      /* 时间与状态跟着剧本走：换文件了仍然是 00:00/00:00，
+         错误框弹出来之前"就绪"两个字就该消失。 */
+      var eM = document.getElementById('wmp-mode');
+      if (!eM) return;
+      var s = o.state || 'empty';
+      if (o.states) { s = 'empty'; o.states.forEach(function (x) { if (x.t <= t) s = x.s; }); }
+      eM.textContent = s === 'empty' ? '就绪' : (s === 'playing' ? '正在播放' : '');
+    }
+  };
+}
+
+/* ---------- IE6 下载对话框（"正在下载..."那个小灰窗） ----------
+ * 2008 年下东西十次有九次走这里：另存为 → 小窗 → 一根进度条。
+ * 它比迅雷更"系统自带"，而且足够土——这才对。
+ *
+ * 进度来自过程轨道：{act:'proc', id:'dl1', ...}，skin 只负责读和画。
+ * 三条不要动：
+ *  1. 进度条是【分段方块】（每格 9px、隔 2px），不是连续渐变条。
+ *  2. 数字是"已下载 12% (11.8 KB/秒)"，就这一行，别加图表。
+ *  3. 永远只有一个「取消」按钮。 */
+function iedl(o) {
+  o = o || {};
+  var w = o.w || 430, h = o.h || 150;
+  var html =
+    '<div id="iedl">' +
+      '<div class="iedl-top">' +
+        '<img class="iedl-ic" src="' + ICON + (o.icon || 'file_avi.png') + '">' +
+        '<div class="iedl-tx">正在下载 <b>' + esc(o.name || '') + '</b><br>' +
+          '<span class="iedl-from">来自 ' + esc(o.from || '') + '</span></div>' +
+      '</div>' +
+      '<div class="iedl-bar"><b id="iedl-fill"></b></div>' +
+      '<div class="iedl-num"><span id="iedl-pct">0%</span><span id="iedl-sp"></span></div>' +
+      '<div class="iedl-ft"><span id="iedl-eta"></span>' +
+        '<button id="iedl-no">取消</button></div>' +
+    '</div>';
+  return {
+    title: o.title || '正在下载...',
+    icon: ICON + 'ie.png',
+    cls: 'chrome-dl',
+    w: w, h: h,
+    modal: false,
+    html: html,
+    handles: { 'iedl-no': true },
+    frame: function (t) {
+      var st = window.procAt ? window.procAt(o.proc || 'dl1', t) : null;
+      if (!st) return;
+      var p = Math.max(0, Math.min(1, st.p));
+      var eF = document.getElementById('iedl-fill');
+      if (eF) eF.style.width = (p * 100).toFixed(1) + '%';
+      var eP = document.getElementById('iedl-pct');
+      if (eP) eP.textContent = '已下载 ' + (p * 100).toFixed(p >= 1 ? 0 : 1) + '%';
+      var eS = document.getElementById('iedl-sp');
+      if (eS) eS.textContent = st.sp > 0 ? '(' + st.sp.toFixed(1) + ' KB/秒)' : '(0 KB/秒)';
+      var eE = document.getElementById('iedl-eta');
+      if (eE) {
+        if (p >= 1) eE.textContent = '下载完成';
+        else if (st.sp <= 0) eE.textContent = '剩余时间：未知';
+        else eE.textContent = '剩余时间：' + (o.eta || '3 天 4 小时');
+      }
+    }
+  };
+}
+
+/* ---------- OO2008 登录窗 ----------
+ * 412×293。2008 年开 QQ 的第一眼就是它，八秒钟，什么都没发生。
+ * 但信息全在里面：账号已经填好（这台机器他常用）、密码框空着（每次都要想）、
+ * 自动登录没勾（他不愿意让它一直挂着）。
+ *
+ * 状态用 states:[{t, s:'idle'|'logging'|'ok'}] 给，不占引擎事件表。
+ * "登录中"的省略号按 t 算，不用 CSS 动画。 */
+function qqlogin(o) {
+  o = o || {};
+  var w = o.w || 412, h = o.h || 293;
+  var st = o.states || [{ t: 0, s: 'idle' }];
+  /* 真素材优先：整块登录框用 2008 公开截图铺底（去掉标题栏的内容区），
+     企鹅 / QQ2008 横幅 / 边框 / 状态文字全在真图里——不再 CSS 猜画。
+     只把三个要动的地方挖成透明 DOM：账号框、密码框（要打字）、登录按钮（要点）。
+     位置按真图 412×263 的像素比例定（见 desktop.css #ql 那一段）。 */
+  var html =
+    '<div id="ql" class="ql-real">' +
+      '<div class="ql-in ql-acct" id="ql-acct">' + esc(o.acct || '') + '</div>' +
+      '<div class="ql-in ql-pwd"  id="ql-pwd"></div>' +
+      '<div class="ql-go ql-go-real" id="ql-go"><span class="ql-go-label">登 录</span></div>' +
+      '<div class="ql-st" id="ql-st"></div>' +
+    '</div>';
+  return {
+    title: 'QQ用户登录',
+    icon: ICON + 'qq.png',
+    w: w, h: h,
+    modal: false,
+    html: html,
+    handles: { 'ql-go': true, 'ql-acct': true, 'ql-pwd': true, 'ql-save': true, 'ql-auto': true },
+    frame: function (t) {
+      var cur = st[0];
+      for (var i = 0; i < st.length; i++) if (st[i].t <= t) cur = st[i];
+      var go = document.getElementById('ql-go'), eS = document.getElementById('ql-st');
+      var bx1 = document.getElementById('ql-save'), bx2 = document.getElementById('ql-auto');
+      if (bx1) bx1.className = 'ql-bx' + (o.save ? ' on' : '');
+      if (bx2) bx2.className = 'ql-bx' + (o.auto ? ' on' : '');
+      if (go) {
+        var lab = go.querySelector('.ql-go-label');
+        /* idle 时按钮上保持背景图里那两个字（不额外画字）；
+           只有 logging/ok 才盖一层文字，表示状态变了。 */
+        if (cur.s === 'idle') { if (lab) lab.textContent = ''; }
+        else if (cur.s === 'logging') { if (lab) lab.textContent = '登录中' + '.'.repeat(1 + Math.floor(t * 3) % 3); }
+        else { if (lab) lab.textContent = '登录成功'; }
+      }
+      if (eS) eS.textContent = '';
+    }
+  };
+}
+
 window.Apps = { chat: chat, groupchat: groupchat, browser: browser, panel: panel,
-                ttplayer: ttplayer, ttlist: ttlist, TT_SONGS: TT_SONGS,
-                dial: dial, dialing: dialing, netconn: netconn };
+                ttplayer: ttplayer, ttlist: ttlist, TT_SONGS: TT_SONGS, tfloat: tfloat,
+                wmp: wmp,
+                notepad: notepad, ttlrc: ttlrc, iedl: iedl, qqlogin: qqlogin,
+                dial: dial, dialing: dialing, netconn: netconn, meter: meter };
 })();

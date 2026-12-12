@@ -23,16 +23,19 @@
  *
  * 插槽清单（可选，按数组顺序从上到下）：
  *   toolbar   菜单/工具条     { items:[{label,id,cur}], right }
+ *   address   地址栏         { path, paths:[{t,text}], id, noBack, noFwd }
  *   sidebar   左侧竖列表     { w, title, items:[{text,id,on}] }
  *   split     左右两栏       { sideW, side:[插槽], main:[插槽] }
  *   msglist   对话气泡       { id, items:[{t,who,name,meta,text,cps,kind,id}] }
  *   text      文档正文       { id, paras:[...], reveal:{t0,cps} }
  *   filelist  文件列表       { id, cols:[...], rows:[{name,size,date,icon,at,sel,cls}] }
+ *                            cols 项可以写 { key:'prog', bar:true, track:'dl1' } 画行内进度条
+ *                            dirs:[{t,dir}] 让"当前目录"随时间变（双击文件夹进去）
  *   progress  进度条         { id, t0,t1,from,to,max,fmt,dec,label }
  *   console   命令行         { id, prompt, lines:[{t,text,cps,cls,ps}] }
  *   status    底部状态栏     { text, texts:[{t,text}] }
  *   spacer    撑开剩余空间   {} 或 { flex: 2 }
- *   html      任意 HTML      { html }
+ *   html      任意 HTML      { html, frame? }——frame(t) 每帧调用，自己画会动的部分
  *
  * 三条约定：
  *   1. 一切"随时间变"的量都是 t 的纯函数（不做累加），任意跳帧都算得对；
@@ -72,6 +75,37 @@ PART.toolbar = function (id, p) {
   });
   if (p.right) h += '<span class="aw-tbr">' + esc(p.right) + '</span>';
   return { html: h + '</div>' };
+};
+
+/* ---------- 地址栏 ----------
+ * 资源管理器/IE 的那一条：后退 · 前进 · 地址(D) · 输入框 · 转到。
+ * 路径是 t 的纯函数：给 paths:[{t,text}] 就能"进目录时地址自己变"，
+ * 不给就一直是 path。不写这条，双击文件夹进不去——观众会立刻发现。
+ */
+PART.address = function (id, p) {
+  var pv = id + '-' + (p.id || 'addr');
+  var segs = p.paths || null;
+  function val(t) {
+    var v = p.path || '';
+    if (segs) segs.forEach(function (x) { if (x.t <= t) v = x.text; });
+    return v;
+  }
+  return {
+    html: '<div class="aw-addr">' +
+            '<span class="aw-adb' + (p.noBack ? ' off' : '') + '" id="' + id + '-back">' +
+              '<i class="l"></i>后退</span>' +
+            '<span class="aw-adb' + (p.noFwd ? ' off' : '') + '" id="' + id + '-fwd">' +
+              '<i class="r"></i>前进</span>' +
+            '<span class="aw-adl">地址(D)<i></i></span>' +
+            '<div class="aw-adi"><div class="aw-adt" id="' + pv + '"></div></div>' +
+            '<span class="aw-adgo" id="' + id + '-go">转到<i></i></span>' +
+          '</div>',
+    frame: function (t) {
+      var e = el(pv); if (!e) return;
+      var s = val(t);
+      if (e.textContent !== s) e.textContent = s;
+    }
+  };
 };
 
 /* ---------- 左侧竖列表 ---------- */
@@ -155,8 +189,14 @@ PART.text = function (id, p) {
 };
 
 /* ---------- 文件列表 ----------
+ * 两种数据源，二选一：
+ *   1. rows:[...]          静态写死（实验室、一次性展示用）
+ *   2. from:'目录id'       每帧从虚拟文件系统读（engine/desktop.js 的 fsList）
+ *                          —— 剧本用 {act:'fs'} / {act:'fsdel'} 改数据，
+ *                          所有引用同一目录的窗口下一帧一起变。
  * 选中高亮只能有一个：rows[].sel 是"从这一刻起被选中"，
- * 或者用 p.sel:[{t,row}] 做整条时间线（row 可以是下标或行 id）。 */
+ * 或者用 p.sel:[{t,row}] 做整条时间线（row 可以是下标或行 id）。
+ * 走 from 时行 id 就是 fs 的 id，所以 p.sel 里直接写文件 id。 */
 PART.filelist = function (id, p) {
   var box = id + '-' + (p.id || 'files');
   var cols = p.cols || [{ key: 'name' }, { key: 'size', w: 72, align: 'right' }, { key: 'date', w: 96, align: 'right' }];
@@ -171,10 +211,16 @@ PART.filelist = function (id, p) {
 
   function frame(t) {
     var n = el(box); if (!n) return;
+    /* 目录本身也可以是时间的函数：dirs:[{t,dir}] 就是"双击文件夹进去了"。
+       和 address 的 paths 写成同一串时刻，地址栏和列表就会一起换——
+       这是资源管理器最少要有的两件事，缺一件观众立刻看出是假的。 */
+    var dir = p.from;
+    if (p.dirs) p.dirs.forEach(function (x) { if (x.t <= t) dir = x.dir; });
+    var rows = (dir !== undefined && window.fsList) ? window.fsList(dir, t) : (p.rows || []);
     var cur = null;
     if (p.sel) (p.sel || []).forEach(function (x) { if (x.t <= t) cur = x.row; });
     var h = '';
-    (p.rows || []).forEach(function (r, i) {
+    rows.forEach(function (r, i) {
       if (r.at !== undefined && t < r.at) return;
       var on = (p.sel ? (cur === i || cur === r.id) : (r.sel !== undefined && t >= r.sel));
       h += '<div class="aw-row' + (on ? ' on' : '') + (r.cls ? ' ' + r.cls : '') + '"' +
@@ -183,6 +229,17 @@ PART.filelist = function (id, p) {
         var v = r[c.key] === undefined ? '' : r[c.key];
         if (c.key === 'name') {
           h += '<div class="aw-cell n"><img src="' + (r.icon || ICON + 'textfile.png') + '">' + esc(v) + '</div>';
+        } else if (c.bar) {
+          /* 行内进度条。c.track 给 proc 轨道 id 时，这条会跟着那条轨道一直跑
+             （迅雷的"99.8% 卡住"就是靠它：轨道停住，条也停住）。 */
+          var num = v;
+          if (c.track && window.procAt) num = window.procAt(c.track, t).p * 100;
+          num = Math.max(0, Math.min(100, +num || 0));
+          var dec = c.dec === undefined ? 1 : c.dec;
+          h += '<div class="aw-cell bar" style="width:' + (c.w || 84) + 'px;text-align:' + (c.align || 'left') + '">' +
+                 '<span class="aw-mini"><i style="width:' + num.toFixed(1) + '%"></i></span>' +
+                 '<em>' + num.toFixed(dec) + '%</em>' +
+               '</div>';
         } else {
           h += '<div class="aw-cell" style="width:' + (c.w || 80) + 'px;text-align:' + (c.align || 'left') + '">' +
                esc(v) + '</div>';
@@ -265,11 +322,16 @@ PART.status = function (id, p) {
   return { html: '<div class="aw-st" id="' + n + '"></div>', frame: frame };
 };
 
-/* ---------- 撑开 / 任意 HTML ---------- */
+/* ---------- 撑开 / 任意 HTML ----------
+ * html 插槽可以带自己的 frame(t)：剧本想画什么画什么，引擎不为每一种窗口写皮肤。
+ * （迅雷底部那行"总下载速度 11.8 KB/s 剩余 3 天 4 小时"就是这么来的——
+ *   数字每帧在跳，但它只是 t 的函数，不是累加器。） */
 PART.spacer = function (id, p) {
   return { html: '<div class="aw-sp" style="flex:' + (p.flex || 1) + '"></div>' };
 };
-PART.html = function (id, p) { return { html: p.html || '' }; };
+PART.html = function (id, p) {
+  return { html: p.html || '', frame: (typeof p.frame === 'function' ? p.frame : null) };
+};
 
 function make(id, p) {
   var fn = PART[p && p.type];
@@ -292,6 +354,7 @@ function app(o) {
   return {
     cls: 'awin',
     title: o.title || '',
+    titleTexts: o.titleTexts || null,   /* 房号不变、门牌在变的时候用（资源管理器导航） */
     icon: o.icon || ICON + 'mycomputer.png',
     w: o.w || 480,
     h: o.h || 320,
@@ -335,5 +398,49 @@ function dialog(o) {
   };
 }
 
-window.Win = { app: app, dialog: dialog, parts: PART };
+/* ============================================================
+ * 文件属性框（XP 那个"属性"三页签里的常规页）
+ *   Win.prop({ id, title, icon, name, rows:[['类型','AVI 视频'], ...] })
+ *
+ * 为什么要单独一个工厂：属性框的版式是"一行一个字段，字段名固定宽度"，
+ * 这是全片最需要"对齐"的地方之一——`大小：0 字节` 那个 0 要是跳来跳去，
+ * 观众的第一反应就不是"文件空了"，而是"这网页没做对齐"。
+ * ============================================================ */
+function prop(o) {
+  o = o || {};
+  var id = o.id || 'prop';
+  var body = '<div class="pg-head"><img src="' + (o.icon || ICON + 'textfile.png') + '">' +
+             '<b>' + esc(o.name || '') + '</b></div>';
+  (o.rows || []).forEach(function (r) {
+    body += '<div class="pg-row"><span class="pg-l">' + esc(r[0]) + '</span>' +
+            '<span class="pg-v">' + esc(r[1] === undefined ? '' : r[1]) + '</span></div>';
+  });
+  var btns = (o.buttons || [
+      { label: '确定', id: 'ok', def: true },
+      { label: '取消', id: 'no' },
+      { label: '应用(A)', id: 'ap', dim: true }
+    ]).map(function (b) {
+      return '<button class="dlg-btn' + (b.def ? ' def' : '') + (b.dim ? ' dim' : '') +
+             '" id="' + id + '-' + b.id + '"' +
+             (b.close === false ? '' : ' data-close="' + id + '"') + '>' + esc(b.label) + '</button>';
+    }).join('');
+
+  return {
+    cls: 'awin dlgwin propwin',
+    modal: true,
+    title: o.title || '属性',
+    icon: o.icon || ICON + 'textfile.png',
+    w: o.w || 352,
+    h: o.h || 276,
+    html: '<div class="aw-body aw-xp dlg-body pg-body">' +
+            '<div class="pg-tab"><span class="on">常规</span></div>' +
+            body +
+            '<div class="dlg-btns">' + btns + '</div>' +
+          '</div>',
+    handles: o.handles || {},
+    frame: o.frame || null
+  };
+}
+
+window.Win = { app: app, dialog: dialog, prop: prop, parts: PART };
 })();

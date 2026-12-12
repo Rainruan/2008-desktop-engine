@@ -1,0 +1,342 @@
+[
+ {
+  "slug": "xunlei5-thunder5.7.11-main",
+  "name": "迅雷5.7.11主程序-Thunder5.exe图标组128",
+  "src": "/home/hatch/workspace/remotion-desktop-ep1/assets-original/2008-soft-icons/xunlei/Thunder5.exe/128-main.ico",
+  "ico": "迅雷5.7.11主程序-Thunder5.exe图标组128.ico",
+  "size": 7454,
+  "md5": "9296497b5e957b4c8bc626399e3fb3cf",
+  "entries": [
+   [
+    16,
+    8
+   ],
+   [
+    32,
+    8
+   ],
+   [
+    48,
+    8
+   ]
+  ],
+  "pngs": [
+   [
+    16,
+    8,
+    "迅雷5.7.11主程序-Thunder5.exe图标组128-16.png",
+    "7a20d147b72e5946958a6f300556d9ab"
+   ],
+   [
+    32,
+    8,
+    "迅雷5.7.11主程序-Thunder5.exe图标组128-32.png",
+    "a4f0721c632bd8f55b14123f48d422f2"
+   ],
+   [
+    48,
+    8,
+    "迅雷5.7.11主程序-Thunder5.exe图标组128-48.png",
+    "ca3d1c69f973249f04fb662f52c5515a"
+   ]
+  ]
+ },
+ {
+  "slug": "360safe-2007-shield-substitute",
+  "name": "360安全卫士2007绿盾-替代-修复工具图标组128",
+  "src": "/home/hatch/workspace/remotion-desktop-ep1/assets-original/2008-soft-icons/360/repair-tool/128-green-shield.ico",
+  "ico": "360安全卫士2007绿盾-替代-修复工具图标组128.ico",
+  "size": 9220,
+  "md5": "ddb16c3124fe6c69435b1f05a1d0f0a8",
+  "entries": [
+   [
+    48,
+    8
+   ],
+   [
+    32,
+    8
+   ],
+   [
+    24,
+    8
+   ],
+   [
+    16,
+    8
+   ]
+  ],
+  "pngs": [
+   [
+    16,
+    8,
+    "360安全卫士2007绿盾-替代-修复工具图标组128-16.png",
+    "252f45dd0384d8f5c882e0357434218a"
+   ],
+   [
+    24,
+    8,
+    "360安全卫士2007绿盾-替代-修复工具图标组128-24.png",
+    "a18135ebce2a5827b28e3d7a31c9e45e"
+   ],
+   [
+    32,
+    8,
+    "360安全卫士2007绿盾-替代-修复工具图标组128-32.png",
+    "fbd58c05e86d1d586d266db3c238bcf5"
+   ],
+   [
+    48,
+    8,
+    "360安全卫士2007绿盾-替代-修复工具图标组128-48.png",
+    "b171baba3130fb84b3630f01bc733eb5"
+   ]
+  ]
+ },
+ {
+  "slug": "360safe-2007-shield-safemon",
+  "name": "360安全卫士2007绿盾-替代-safemon图标组203",
+  "src": "/home/hatch/workspace/remotion-desktop-ep1/assets-original/2008-soft-icons/360/safemon-R0/203-green-shield.ico",
+  "ico": "360安全卫士2007绿盾-替代-safemon图标组203.ico",
+  "size": 4574,
+  "md5": "55ab3b4003217c23d11b3c0964ef7be6",
+  "entries": [
+   [
+    32,
+    8
+   ],
+   [
+    16,
+    8
+   ],
+   [
+    16,
+    24
+   ]
+  ],
+  "pngs": [
+   [
+    16,
+    24,
+    "360安全卫士2007绿盾-替代-safemon图标组203-16.png",
+    "adf8fdf329443a388afd9aa7a21b9674"
+   ],
+   [
+    32,
+    8,
+    "360安全卫士2007绿盾-替代-safemon图标组203-32.png",
+    "fbd58c05e86d1d586d266db3c238bcf5"
+   ]
+  ]
+ },
+ {
+  "slug": "baofeng3.07-main",
+  "name": "暴风影音3.07主程序-Storm.exe图标组126",
+  "src": "/home/hatch/workspace/remotion-desktop-ep1/assets-original/2008-soft-icons/baofeng/Storm.exe/126_2052.ico",
+  "ico": "暴风影音3.07主程序-Storm.exe图标组126.ico",
+  "size": 25346,
+  "md5": "1ddd48b01ea4d119d525e8742a53a483",
+  "entries": [
+   [
+    48,
+    4
+   ],
+   [
+    32,
+    4
+   ],
+   [
+    16,
+    4
+   ],
+   [
+    48,
+    8
+   ],
+   [
+    32,
+    8
+   ],
+   [
+    16,
+    8
+   ],
+   [
+    48,
+    32
+   ],
+   [
+    32,
+    32
+   ],
+   [
+    16,
+    32
+   ]
+  ],
+  "pngs": [
+   [
+    16,
+    32,
+    "暴风影音3.07主程序-Storm.exe图标组126-16.png",
+    "68baf1c617b0ef44ad7e3a6ef89d2d21"
+   ],
+   [
+    32,
+    32,
+    "暴风影音3.07主程序-Storm.exe图标组126-32.png",
+    "fb22bd146fa70127ff22a10d69c0b19f"
+   ],
+   [
+    48,
+    32,
+    "暴风影音3.07主程序-Storm.exe图标组126-48.png",
+    "17cc52616e113044a9320aae2e2fa667"
+   ]
+  ]
+ },
+ {
+  "slug": "qianqian5.0.1-main",
+  "name": "千千静听5.0.1主程序-TTPlayer.exe图标组128",
+  "src": "/home/hatch/workspace/remotion-desktop-ep1/assets-original/2008-soft-icons/qianqian/TTPlayer-5.0.1/128-main.ico",
+  "ico": "千千静听5.0.1主程序-TTPlayer.exe图标组128.ico",
+  "size": 22576,
+  "md5": "332317778d210335ba95e3e9f1246cce",
+  "entries": [
+   [
+    48,
+    8
+   ],
+   [
+    32,
+    8
+   ],
+   [
+    16,
+    8
+   ],
+   [
+    48,
+    32
+   ],
+   [
+    32,
+    32
+   ],
+   [
+    16,
+    32
+   ]
+  ],
+  "pngs": [
+   [
+    16,
+    32,
+    "千千静听5.0.1主程序-TTPlayer.exe图标组128-16.png",
+    "579f38e5c5cdb4ae048f85fb34be0818"
+   ],
+   [
+    32,
+    32,
+    "千千静听5.0.1主程序-TTPlayer.exe图标组128-32.png",
+    "676473c6ea1124e07ebf3a2b4d71ce96"
+   ],
+   [
+    48,
+    32,
+    "千千静听5.0.1主程序-TTPlayer.exe图标组128-48.png",
+    "4a5a0929b156b230f129ec7a44a2f066"
+   ]
+  ]
+ },
+ {
+  "slug": "xunlei-kankan",
+  "name": "迅雷看看-KanKan-迅雷5.7.11安装包内原文件",
+  "src": "/home/hatch/workspace/remotion-desktop-ep1/assets-original/2008-soft/extracted/xunlei5-inno/app/cm$ProgramPath/KanKan.ico",
+  "ico": "迅雷看看-KanKan-迅雷5.7.11安装包内原文件.ico",
+  "size": 19230,
+  "md5": "76b0f931b6b93c1918eaa3dae7d31791",
+  "entries": [
+   [
+    16,
+    24
+   ],
+   [
+    32,
+    24
+   ],
+   [
+    16,
+    32
+   ],
+   [
+    32,
+    32
+   ],
+   [
+    48,
+    32
+   ]
+  ],
+  "pngs": [
+   [
+    16,
+    32,
+    "迅雷看看-KanKan-迅雷5.7.11安装包内原文件-16.png",
+    "cb10851edac6581aff906cd065c14dee"
+   ],
+   [
+    32,
+    32,
+    "迅雷看看-KanKan-迅雷5.7.11安装包内原文件-32.png",
+    "0df3e29898b68ae0c08943b06760f696"
+   ],
+   [
+    48,
+    32,
+    "迅雷看看-KanKan-迅雷5.7.11安装包内原文件-48.png",
+    "ec427c8eae5c7957d9992e3aa109f0a1"
+   ]
+  ]
+ },
+ {
+  "slug": "winrar3.80-main",
+  "name": "WinRAR3.80主程序-wrar380.exe图标组100",
+  "src": "/tmp/bicons/wrar380-grp100-1049.ico",
+  "ico": "WinRAR3.80主程序-wrar380.exe图标组100.ico",
+  "size": 4710,
+  "md5": "c67b8c8414a56080a7c78b8cd59e4bff",
+  "entries": [
+   [
+    32,
+    24
+   ],
+   [
+    16,
+    24
+   ],
+   [
+    32,
+    4
+   ],
+   [
+    16,
+    4
+   ]
+  ],
+  "pngs": [
+   [
+    16,
+    24,
+    "WinRAR3.80主程序-wrar380.exe图标组100-16.png",
+    "a5354a21f3f64e9d41e25995d57d7810"
+   ],
+   [
+    32,
+    24,
+    "WinRAR3.80主程序-wrar380.exe图标组100-32.png",
+    "76f63a4f98f8a860d630598ac1fd387f"
+   ]
+  ]
+ }
+]

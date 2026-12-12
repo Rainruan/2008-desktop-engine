@@ -87,6 +87,19 @@ var OWNER = {};   /* 可操作元素 id -> 所属窗口 key 或 'desk' */
 var OFF   = {};   /* 元素 id -> 相对所属窗口左上角的 {x,y,w,h,inPage} */
 var MOUSE = [], EV = [], DRAGS = [], CAM = [], SFX = [], ORIG = {}, CLICKS = [];
 var TYPES = [], NAVS = [], SCROLLS = [], MSGS = [], CLEARS = [];
+/* 文字选中：{ t, field, a, b } —— a/b 是字符下标（b=-1 表示到结尾）。
+   引擎只记"哪一段被选中"，怎么画由皮肤决定（输入框 / 记事本文本区都读它）。 */
+var SELS = [];
+/* 剪贴板：{ t, text } —— 只记文本。Ctrl+C 不发声，但它改变后面所有粘贴的结果，
+   所以它和击键一样必须是事件表里的一条，不能是"当前变量"。 */
+var CLIPS = [];
+/* 最小化：{ t, win, min } —— min:true 收起，false 还原。
+   和"关窗"不同：关掉的窗口不出现在任务栏，最小化的还在那儿（凹着）。 */
+var MINEV = [];
+/* 任务栏未读闪烁：{ t0, t1, win } —— XP 的消息提醒就是任务栏按钮一闪一闪。 */
+var FLASHEV = [];
+/* 地址栏历史下拉：{ t, win, on } */
+var HISTEV = [];
 var CHATS = [];   /* 聊天窗实例（私聊 / 群聊可同时存在，各自一套 msgs/input/send） */
 var ENCN = [];    /* 页面里的文字节点：{ n, o, rev, win } —— 编码一翻它们就换字 */
 var MENUEV = [];  /* IE 菜单开合：{ t, win, open, sub } */
@@ -100,6 +113,40 @@ var NETEV = [];   /* 托盘网络图标：{ t, state:'off'|'dialing'|'on' } */
 var BALEV = [];   /* 托盘气泡：{ t, dur, title, text, icon } */
 var CTXEV = [];   /* 右键菜单：{ t, x, y, kind, until } */
 var REFEV = [];   /* 桌面刷新：{ t } —— 图标消失一瞬再重画 */
+var BLKEV = [];   /* 全黑：{ t, dur } —— 切黑场/收黑场，盖住整块屏幕连光标一起 */
+var CAMEV = [];   /* 剧本里插的镜头关键帧：{ t, s, on|follow|cx,cy, move, ease } */
+/* 过程轨道（"一件事一直在发生"，和"一件事发生了"相对）：
+ *   { t, id, segs:[{ dur, p:[a,b]|n, sp:[a,b]|n, st }], endSt }
+ * 语义：segs 按 dur 顺序累加，段内线性；任意 t 从 t0 重算。
+ * 不占游标——剧本写完它就能接着写别的动作（人在打字，下载还在跑）。
+ * 这是全片"慢"的来源：进度、加载、转速、剩余时间，都该走这条。
+ * 已经有的 TTEV（播放）是同一类东西的特例，没动它——12 集在跑，别拆。 */
+var PROC = [];    /* 启动时刻表（只记"从哪一刻起是哪套分段"） */
+var AMBEV = [];   /* 环境底层声：{ t, file, gain, loopTo } —— 风扇/硬盘/电流，铺满不占游标 */
+/* 虚拟文件系统。
+ *
+ * 为什么非有不可：桌面电影里最狠的一招是"两个窗口对同一个东西说法不一样"——
+ * 迅雷说这个文件 700 MB、D 盘里那个文件夹说 0 字节。如果两处各写各的字符串，
+ * 那就只是两块不相关的字；只有它们读的是同一条记录，矛盾才成立。
+ *
+ * 表在 cfg.fs 里声明，全部平铺成 id -> 记录（不做嵌套树，好改）：
+ *   fs: {
+ *     'd:'    : { type:'dir',  parent:'',      name:'本地磁盘 (D:)', icon:'mycomputer.png',
+ *                 sizeText:'20.0 GB', kind:'本地磁盘' },
+ *     'd:bk'  : { type:'dir',  parent:'d:',    name:'备份', icon:'folder.png', sum:true },
+ *     'd:bk:v': { type:'file', parent:'d:bk',  name:'2007-08-15 毕业晚会.avi',
+ *                 size: 734003200, icon:'file_avi.png', kind:'AVI 视频' }
+ *   }
+ *
+ * 两条特殊规则：
+ *   sum:true  —— 目录大小自动汇总子项（属性框显示"0 字节"靠这个）
+ *   at        —— 这一项从第几秒起才归这个目录（新建、拷进来）
+ *
+ * 记录可以被剧本改（{act:'fs', id, set}）或删（{act:'fsdel', id}）。
+ * 求值走 fsRec(id,t) —— 和 procAt 一样是纯函数，任意跳帧都算得对。
+ * 所有窗口都通过 fsRec 读同一份数据，所以改完下一帧全都跟着变。 */
+var FSEV = [];    /* 文件系统事件：{ t, id, set:{...} } 或 { t, id, del:true } */
+var FS0  = null;  /* cfg.fs 的原始副本（reset 时重装） */
 /* 右键菜单。默认就是 XP 桌面那四项；剧本可以在 rclick 上写 items 自定义
    （见 00-先读我.md 5.6c）——每集菜单不一样是常态，不该改引擎。 */
 var CTX_DEF_ITEMS = ['arrange', 'refresh', 'sep', 'new', 'sep', 'props'];
@@ -127,7 +174,40 @@ function ctxItemPoint(m, idx) {
   for (var i = 0; i < idx; i++) y += (CTX_ITEMS[m.kind][i] === 'sep') ? CTX_SEP_H : CTX_ITEM_H;
   return { x: m.x + 46, y: y + CTX_ITEM_H / 2 };
 }
-var $desk, $stage, $cursor, $ime, $imepy, $imecand, $tbtns, $ss, $ssc, $boot, $bootc;
+/* 弹一个菜单出来。rclick 和 ctx{items} 共用这一份——
+   菜单怎么排（items 解析、贴边）、怎么记事件，只写一次。 */
+function pushCtx(a, t, pt) {
+  var ck = a.kind || 'desk';
+  /* items：这一下右键弹什么菜单，剧本自己说了算。
+     写法：items: ['排列图标(I)', '刷新(R)', 'sep', { label:'粘贴(P)', off:true }, ...]
+       · 字符串      → 显示的字就是它，key 自动 i0 / i1 / i2…
+       · 'sep'       → 分隔线
+       · { label, k?, off?, sub? } → k 是给 ctx {item:'k'} 用的名字；
+                         off 灰掉不可点；sub 右边带小三角 */
+  if (a.items) {
+    ck = 'custom' + (CTX_SEQ++);
+    var ckeys = [], coff = {};
+    a.items.forEach(function (it, i) {
+      if (it === 'sep' || it === '—') { ckeys.push('sep'); return; }
+      var o = (typeof it === 'string') ? { label: it } : it;
+      var key = o.k || ('i' + i);
+      ckeys.push(key);
+      CTX_LABEL[key] = o.label;
+      if (o.off) coff[key] = true;
+      if (o.sub) CTX_SUB[key] = true;
+    });
+    CTX_ITEMS[ck] = ckeys;
+    CTX_OFF[ck] = coff;
+  }
+  CTXEV.push({
+    t: t, kind: ck,
+    x: Math.max(2, Math.min(pt.x, DW - CTX_W - 2)),
+    y: Math.max(2, Math.min(pt.y, DH - 34 - ctxHeight(ck))),
+    until: a.until === undefined ? 1e9 : a.until
+  });
+  return ck;
+}
+var $desk, $stage, $cursor, $ime, $imepy, $imecand, $tbtns, $ss, $ssc, $boot, $bootc, $blk;
 
 /* ============================================================
  * 1. 搭 DOM：外壳 + 图标 + 窗口 + 任务栏 + 指针 + 播放器
@@ -159,6 +239,8 @@ function buildDOM() {
       '<div id="ss"><canvas id="ssc" width="' + DW + '" height="' + DH + '"></canvas></div>' +
       /* 开机：压在屏保上面。开机时连桌面都不该存在，何况屏保 */
       '<div id="boot"><canvas id="bootc" width="' + DW + '" height="' + DH + '"></canvas></div>' +
+      /* 全黑：切黑场用。压在开机上面——黑场是"什么都关掉了"，连开机画面都不该有 */
+      '<div id="black"></div>' +
     '</div></div>' +
     '<div id="gate"><div style="font-size:18px">' + esc(cfg.title || '试片') + '</div>' +
       '<div>窗口位置由鼠标动作算出 · 点击任意处播放</div>' +
@@ -170,6 +252,7 @@ function buildDOM() {
   $desk = el('desk'); $stage = el('stage'); $cursor = el('cursor');
   $ss = el('ss'); $ssc = el('ssc');
   $boot = el('boot'); $bootc = el('bootc');
+  $blk = el('black');
   $ime = el('ime'); $imepy = el('imepy'); $imecand = el('imecand'); $tbtns = el('tbtns');
 
   var ic = '';
@@ -184,11 +267,14 @@ function buildDOM() {
   for (var k in cfg.windows) {
     var w = cfg.windows[k];
     var d = document.createElement('div');
-    d.className = 'window qwin' + (w.cls ? ' ' + w.cls : '');
+    /* chrome:false = 无边框窗口。桌面悬浮条（迅雷那个小条）、贴片式提示都用它——
+       它没有标题栏、不占任务栏、也不能拖（真机上那些条只能按它的方式挪）。 */
+    var noChrome = (w.chrome === false);
+    d.className = 'window qwin' + (noChrome ? ' nochrome' : '') + (w.cls ? ' ' + w.cls : '');
     d.id = k + '-win';
     if (w.w) d.style.width = w.w + 'px';
     if (w.h) d.style.height = w.h + 'px';
-    d.innerHTML =
+    d.innerHTML = (noChrome ? '' :
       '<div class="title-bar" id="' + k + '-title">' +
         '<div class="title-bar-text" id="' + k + '-titletext">' +
           (w.titleIcon ? '<img src="' + w.titleIcon + '">' : '') +
@@ -198,13 +284,19 @@ function buildDOM() {
              ep01 / ep_enc 的 IE 窗口一直是没有标题栏按钮的。 */
           '<span class="ttext" id="' + k + '-ttext">' + esc(w.title) + '</span></div>' +
         '<div class="title-bar-controls">' +
-          '<button aria-label="Minimize"></button><button aria-label="Maximize"></button>' +
+          /* 三个按钮都要有 id：最小化现在能真的收起窗口（剧本写 act:'min'，
+             引擎自己把鼠标移到这里点一下），所以它必须可被 pointOf 量到。 */
+          '<button aria-label="Minimize" id="' + k + '-min"></button>' +
+          '<button aria-label="Maximize" id="' + k + '-max"></button>' +
           /* 标题栏的 × 也认 data-close：剧本可以点它关窗 */
           '<button aria-label="Close" id="' + k + '-x" data-close="' + k + '"></button>' +
-        '</div></div>' +
+        '</div></div>') +
       '<div class="window-body">' + w.html + '</div>';
     el('wins').appendChild(d);
-    WINS[k] = { el: d, title: w.title, icon: w.icon, modal: !!w.modal, frame: w.frame || null,
+    WINS[k] = { el: d, title: w.title, titleTexts: w.titleTexts || null,
+                icon: w.icon, modal: !!w.modal, frame: w.frame || null,
+                /* 无边框窗口默认不占任务栏，但皮肤类窗口（千千）要留标签，传 task:true */
+                noTask: noChrome ? !w.task : !!w.noTask,
                 enc: w.enc || 'gbk',
                 menus: (function () {
                   var a = [], ps = d.querySelectorAll('.iem');
@@ -228,12 +320,25 @@ function buildDOM() {
   el('quick').innerHTML = q;
 
   var tr = '';
-  (cfg.tray || []).forEach(function (src) { tr += '<img src="' + src + '">'; });
+  /* 托盘图标：可以直接给文件名，也可以给 { id, src, tip }——给 id 的那个能被点
+     （"点托盘企鹅把 QQ 翻出来"是 2008 年最常见的动作之一）。
+     再进一步：{ id, src, on, pulse:[[t0,t1]] } 会在那几段时间里拿 on 这张图闪，
+     闪的相位由 t 算（5Hz，跟 XP 托盘一样），不是 CSS 动画。 */
+  (cfg.tray || []).forEach(function (it) {
+    if (typeof it === 'string') tr += '<img src="' + it + '">';
+    else tr += '<img' + (it.id ? ' id="' + it.id + '"' : '') +
+               ' src="' + it.src + '"' + (it.tip ? ' title="' + esc(it.tip) + '"' : '') + '>';
+  });
   /* 托盘里那个"本地连接"图标：拨号前是灰的带红叉，拨号中一闪一闪，通了以后亮着。
      2008 年判断"网通了没有"就是看它——比任何文字都直接。cfg.net:false 可以不要它。 */
   if (cfg.net !== false) tr += '<span id="traynet" class="off"><img src="assets/icons/broadband.png"><i></i></span>';
   tr += '<span id="clock">' + esc(cfg.clock || '') + '</span>';
   el('tray').innerHTML = tr;
+  /* 带 id 的托盘图标要能被鼠标点到（"点托盘那个小飞机把迅雷叫出来"）。
+     不登记 OWNER 的话 measure 不会给它量坐标，剧本 dbl:'tray-thunder' 就点空。 */
+  (cfg.tray || []).forEach(function (it) {
+    if (it && typeof it === 'object' && it.id) OWNER[it.id] = 'desk';
+  });
 }
 
 /* ============================================================
@@ -244,6 +349,16 @@ function buildDOM() {
 function measure() {
   $desk.style.transform = 'none';
   var k;
+  /* 文件系统表必须【在这里】就装好：measure 要跑一遍 frame() 才能量到文件列表的行，
+     而行是 fsList 现查 FS0 生成的——晚一步就是空列表，剧本点文件行全部点空。
+     正常装载在 build() 里（会重置同一份 cfg.fs），这里只是提前铺一次。 */
+  if (cfg.fs && !FS0) {
+    FS0 = JSON.parse(JSON.stringify(cfg.fs));
+    if (!FS0.recycle) {
+      FS0.recycle = { type: 'dir', parent: '', name: '回收站', noList: true,
+                      icon: 'recycle_empty.png', kind: '文件夹', sum: true };
+    }
+  }
   for (k in WINS) {
     var w = WINS[k].el;
     w.style.display = 'block'; w.style.left = '0px'; w.style.top = '0px';
@@ -254,6 +369,19 @@ function measure() {
      第二页之后的元素全都偏一个页高——鼠标看着点得对，其实一直点歪。 */
   var pgs = document.querySelectorAll('.pg');
   for (var i = 0; i < pgs.length; i++) { pgs[i].style.display = 'none'; pgs[i].style.transform = 'none'; }
+  /* 窗口工厂拼出来的东西（文件列表的行、对话、进度条）是 frame(t) 现生成的。
+     不先跑一遍，测量时这些元素根本不在 DOM 里——剧本写 dbl:'pc-d' 会点空，
+     而且 pointOf 拿不到 OFF 会直接抛错。用一个大 t 跑一次，把"以后才会出现"的行
+     也摊出来量好（反正测完 renderAt 会按真 t 重画，不影响显示）。 */
+  for (k in WINS) {
+    if (typeof WINS[k].frame === 'function') { try { WINS[k].frame(1e6); } catch (e) {} }
+    /* 新冒出来的元素还得补登 OWNER——窗口创建时扫过一次 [id]，
+       那时行/对话还不存在，不补登的话 pointOf 拿不到归属窗口，直接抛错。 */
+    var nw = WINS[k].el.querySelectorAll('[id]');
+    for (var jw = 0; jw < nw.length; jw++) {
+      if (OWNER[nw[jw].id] === undefined) OWNER[nw[jw].id] = k;
+    }
+  }
   /* 菜单面板平时是收起的（display:none），量不到位置鼠标就点不进去。
      菜单项都是绝对定位，摊开不会挤动别的元素。 */
   var mps = document.querySelectorAll('.iem');
@@ -268,6 +396,16 @@ function measure() {
     };
   }
 
+  /* 量页面内元素时顺手记下它在页面里的纵向位置（页面内容坐标）。
+     剧本写 scroll:{to:'floor-2'} 要用它算"滚多少"——
+     页面平时是 display:none，这时候 offsetTop 全是 0，只能在摊开的这一刻量。
+     用 rect 相减而不是累加 offsetTop：offsetTop 是相对 offsetParent 的 padding 边算的，
+     页面有 padding / margin 时会少算那几像素，滚出来的位置就偏高或偏低。 */
+  function pageTopIn(n, pg) {
+    var rn = n.getBoundingClientRect(), rp = pg.getBoundingClientRect();
+    return rn.top - rp.top;
+  }
+
   /* 先量不在页面里的元素（窗口外壳、菜单、聊天框…） */
   var inPageId = {};
   for (var id in OWNER) {
@@ -279,11 +417,27 @@ function measure() {
   /* 再逐页量：摊开一页 → 量这一页里的元素 → 收起 → 下一页 */
   for (var pi = 0; pi < pgs.length; pi++) {
     pgs[pi].style.display = 'block';
+    /* 量的时候不能带着上一帧的滚动位移，否则量到的是"滚过之后"的位置 */
+    var keepTf = pgs[pi].style.transform;
+    pgs[pi].style.transform = 'none';
+    /* 可视区高度：页面是整块 translateY 滚的，滚动窗口是它的父层（#brpage）。
+       所以"能看见多高"要量父层，不是量 .pg 自己（.pg 是整个内容的高度）。 */
+    var vh = 0, up = pgs[pi].parentElement;
+    while (up && up !== $desk) {
+      var uh = up.clientHeight;
+      if (uh && uh < pgs[pi].offsetHeight) { vh = uh; break; }
+      up = up.parentElement;
+    }
+    if (!vh) vh = pgs[pi].clientHeight;
     var inner = pgs[pi].querySelectorAll('[id]');
     for (var ii = 0; ii < inner.length; ii++) {
       if (OWNER[inner[ii].id] === undefined || !inPageId[inner[ii].id]) continue;
       OFF[inner[ii].id] = offOf(inner[ii].id);
+      OFF[inner[ii].id].pageTop = pageTopIn(inner[ii], pgs[pi]);
+      OFF[inner[ii].id].h = inner[ii].offsetHeight;
+      OFF[inner[ii].id].pageViewH = vh;
     }
+    pgs[pi].style.transform = keepTf;
     pgs[pi].style.display = 'none';
   }
 
@@ -298,8 +452,11 @@ function pointOf(id, st, fx, fy) {
   if (fx === undefined) fx = 0.5;
   if (fy === undefined) fy = 0.5;
   var o = OFF[id], bx = 0, by = 0;
+  /* 量不到就别炸：动态生成的行（文件列表、对话）如果没被 measure 扫到，
+     这时候应该留一条警告而不是把整页打挂——一张截图比一条堆栈值钱。 */
+  if (!o) { console.warn('[pointOf] 没有这个元素的坐标:', id); return null; }
   if (OWNER[id] !== 'desk') { bx = st[OWNER[id]].x; by = st[OWNER[id]].y; }
-  if (o.inPage && cfg.browser) by -= scrollAt(cfg.browser.win, st.__t);
+  if (o.inPage && cfg.browser) by -= pageScrollAt(st.__t);
   return { x: bx + o.x + o.w * fx, y: by + o.y + o.h * fy };
 }
 
@@ -433,23 +590,131 @@ function genKeys(a, t0) {
       burst = 0;
     }
   });
+  /* dur 就是"这段字敲多久"。
+     不给 dur：按真人手速（上面的 gap）自然算出来，剧本不用管。
+     给了 dur：把所有击键等比例压/拉到这个长度——这样剧本写 dur:1.6，
+     下一秒的动作就真的落在 1.6 秒后，不会出现"字还在打，人已经点了发送"。 */
+  var span = t - t0;
+  if (a.dur !== undefined && span > 0.01 && a.dur > 0.01 && Math.abs(a.dur - span) > 0.02) {
+    var k2 = a.dur / span;
+    for (var ki = 0; ki < keys.length; ki++) keys[ki].t = t0 + (keys[ki].t - t0) * k2;
+    t = t0 + a.dur;
+  }
   return { keys: keys, tEnd: t };
+}
+
+/* 把一句人话翻成 {py,ch} 数组。
+   剧本现在可以只写 text:"在吗" —— 拼音由 assets/ime/char2py.js 查。
+   标点 / 空格 / 英文数字走 raw（原样敲，不出候选条），汉字走拼音选词。
+   查不到拼音的字也退成 raw：宁可没有候选条，也不能瞎敲一个拼音。 */
+function segsOfText(text) {
+  var M = window.CHAR2PY || {}, out = [];
+  var s = String(text);
+  for (var i = 0; i < s.length; i++) {
+    var ch = s.charAt(i);
+    var py = M[ch];
+    if (!py) out.push({ raw: ch });
+    else out.push({ py: py, ch: ch });
+  }
+  return out;
+}
+/* 元素在它所属页面里的纵向位置（页面内容坐标，不含滚动）。
+   剧本写 scroll:{to:'floor-2'} 时用它算"滚多少"。 */
+function pageTopOf(id) {
+  var n = el(id);
+  if (!n) return 0;
+  var pg = n.closest ? n.closest('.pg') : null;
+  if (!pg) return 0;
+  var y = 0, cur = n;
+  while (cur && cur !== pg) { y += cur.offsetTop; cur = cur.offsetParent; }
+  return y;
 }
 
 /* 某输入框在 t 时刻已上屏的文字。
    发送后输入框会清空——所以只看最近一次清空之后的击键。 */
 function fieldTextAt(field, t) {
-  var out = '', from = -1e9;
+  var from = -1e9, keys = [];
   CLEARS.forEach(function (c) { if (c.field === field && c.t <= t && c.t > from) from = c.t; });
   TYPES.forEach(function (ty) {
     if (ty.on !== field || ty.t > t) return;
-    ty.keys.forEach(function (k) {
-      if (k.t > t || k.t < from) return;
-      if (k.kind === 'raw') out += k.ch;
-      else if (k.commit) out += k.commit;
-    });
+    ty.keys.forEach(function (k) { if (k.t <= t && k.t >= from) keys.push(k); });
+  });
+  /* 必须按时间排序再顺序应用：粘贴和删除会"改写"前面的结果，
+     以前只累加，顺序无所谓；现在顺序就是语义。 */
+  keys.sort(function (a, b) { return a.t - b.t; });
+  var out = '';
+  keys.forEach(function (k) {
+    if (k.kind === 'raw' || k.kind === 'paste') { if (k.ch) out += k.ch; }
+    else if (k.kind === 'del') {
+      out = k.all ? '' : out.slice(0, Math.max(0, out.length - (k.n || 1)));
+    } else if (k.commit) out += k.commit;
   });
   return out;
+}
+
+/* 这个字段背后的"全文"是哪来的：
+   - 输入框 → 到 t 为止敲进去的字（fieldTextAt）
+   - 记事本 / 网页正文 → 皮肤属性里的静态文本（cfg.windows[k].text）
+   选区、复制都先要知道"总共多少字"，所以先有这个。 */
+function fieldSource(field, t) {
+  var w = cfg.windows[OWNER[field]];
+  if (w) {
+    /* edits 是"文本在某一刻被整段替换"（他删掉了自己写的那段、或者改了名字）。
+       记事本这类静态文档靠它改，不靠逐键输入——因为逐键会走输入框渲染，
+       把整篇文档当成"刚敲进去的一行"覆盖掉。 */
+    var cur = w.text;
+    if (typeof cur !== 'string') {
+      cur = (w.paras || []).map(function (x) { return typeof x === 'string' ? x : (x.text || ''); }).join('\n');
+    }
+    if (w.edits && w.edits.length) {
+      var tt = (t === undefined) ? 1e9 : t;
+      w.edits.forEach(function (e) { if (e.t <= tt) cur = e.text; });
+    }
+    if (typeof w.text === 'string' || (w.paras && w.paras.length) || w.edits) return cur;
+  }
+  return fieldTextAt(field, (t === undefined) ? 1e9 : t);
+}
+function textAt(field, t) { return fieldSource(field, t); }
+
+/* 某一刻某个字段被选中的字符区间。
+   lenHint 给"文本不在输入框里"的场合用（记事本、网页正文——它们的文字是皮肤属性，
+   fieldTextAt 查不到）。不传就按输入框里当前文字长度夹一次。 */
+function selAt(field, t, lenHint) {
+  var s = null;
+  SELS.forEach(function (e) { if (e.field === field && e.t <= t) s = e; });
+  if (!s) return null;
+  var len = (lenHint === undefined) ? fieldTextAt(field, t).length : lenHint;
+  var a = Math.max(0, Math.min(s.a, len));
+  var b = (s.b === -1 || s.b === undefined) ? len : Math.max(a, Math.min(s.b, len));
+  return b > a ? { a: a, b: b } : null;
+}
+function selEventAt(field, t) {
+  var s = null;
+  SELS.forEach(function (e) { if (e.field === field && e.t <= t) s = e; });
+  return s;
+}
+function clipAt(t) {
+  var s = '';
+  CLIPS.forEach(function (e) { if (e.t <= t) s = e.text; });
+  return s;
+}
+function minAt(win, t) {
+  var m = false;
+  MINEV.forEach(function (e) { if (e.win === win && e.t <= t) m = e.min; });
+  return m;
+}
+/* 未读闪烁：返回 0/1（每 0.45 秒一翻）。用 t 算，不用 CSS 动画——
+   CSS 动画跟的是真实时钟，逐帧截图时会飘，纯函数就废了。
+   相位要从闪烁开始的时刻算，不能从 0 算：否则同一集的两次闪烁会"不同步"。 */
+function flashAt(win, t) {
+  var e0 = null;
+  FLASHEV.forEach(function (e) { if (e.win === win && t >= e.t0 && t < e.t1) e0 = e; });
+  return e0 ? (Math.floor((t - e0.t0) / 0.45) % 2) : -1;
+}
+function histAt(win, t) {
+  var v = false;
+  HISTEV.forEach(function (e) { if (e.win === win && e.t <= t) v = e.on; });
+  return v;
 }
 
 /* ============================================================
@@ -471,7 +736,15 @@ function build() {
   MOUSE = [{ t: 0, x: cur.x, y: cur.y }];
   EV = []; DRAGS = []; CLICKS = []; TYPES = []; NAVS = []; SCROLLS = []; MSGS = []; SFX = []; CLEARS = [];
   MENUEV = []; ENCN = []; SKIN = []; SSEV = []; BOOTEV = []; TTEV = [];
-  DIALEV = []; NETEV = []; BALEV = []; CTXEV = []; REFEV = [];
+  DIALEV = []; NETEV = []; BALEV = []; CTXEV = []; REFEV = []; BLKEV = []; CAMEV = [];
+  PROC = []; AMBEV = [];
+  SELS = []; CLIPS = []; MINEV = []; FLASHEV = []; HISTEV = [];
+  FSEV = []; FS0 = cfg.fs ? JSON.parse(JSON.stringify(cfg.fs)) : {};
+  /* 有文件系统就一定有回收站——剧本不该需要记得声明它 */
+  if (cfg.fs && !FS0.recycle) {
+    FS0.recycle = { type: 'dir', parent: '', name: '回收站', noList: true,
+                    icon: 'recycle_empty.png', kind: '文件夹', sum: true };
+  }
   ENC0 = {}; for (k in WINS) ENC0[k] = WINS[k].enc;
 
   /* 聊天窗可以是多个：私聊一个、群聊一个，同时开着。
@@ -527,6 +800,10 @@ function build() {
   /* 走一段路：到点之后停一下再动手（人不会边滑边按）。 */
   function travel(pt, tArrive, dur, opts) {
     opts = opts || {};
+    /* 打字会把 lastT 顶到"手离开键盘"那一刻。若后面的动作排在这之前，
+       tArrive 就会小于 lastT，t0 被钳到 lastT 之后 → 时间轴倒着走（鼠标会倒退）。
+       宁可晚一点点出发，也不让路径点变成乱序。 */
+    if (tArrive < lastT + 0.10) tArrive = lastT + 0.10;
     var dist = Math.sqrt((pt.x - cur.x) * (pt.x - cur.x) + (pt.y - cur.y) * (pt.y - cur.y));
     var want = dur || humanDur(dist, opts.speed);
     /* 上一件事之后只剩这么点时间，就只走这么点——宁可走快一点，也不让两段路叠在一起 */
@@ -543,8 +820,8 @@ function build() {
        剧本要能让鼠标落在 0.62 而不是正中，否则跳转位置对不上。不写就是正中。
        dur  ：不写就按距离估（humanDur × speed）；写死就是"这段路固定走多久"。
        dwell：到了以后停多久才按下去。默认 0.10 秒；熟手 0.04，犹豫 0.6。 */
-    travel(pointOf(on, st, fx === undefined ? 0.5 : fx, fy === undefined ? 0.5 : fy),
-           t - (dwell === undefined ? 0.10 : dwell), dur, { speed: speed });
+    var pt = pointOf(on, st, fx === undefined ? 0.5 : fx, fy === undefined ? 0.5 : fy);
+    if (pt) travel(pt, t - (dwell === undefined ? 0.10 : dwell), dur, { speed: speed });
     EV.push({ t: t, kind: 'click', on: on });
     CLICKS.push({ t: t, on: on });
   }
@@ -561,18 +838,46 @@ function build() {
     if (a.t === undefined) a.t = _cursor;
     /* 这条动作占多久：写了 dur 就是 dur；boot/ss 这种 from（提前切入）要扣掉——
        开机 dur:7.4 from:0.6，画面其实 6.8 秒就进桌面了，
-       游标不扣掉的话，后面"等两三秒"就变成"等了三四秒"。 */
-    var _take = (a.dur !== undefined) ? (a.dur - (a.from || 0)) : 0.4;
+       游标不扣掉的话，后面"等两三秒"就变成"等了三四秒"。
+       proc / amb / sfx 是"扔出去就不用管"的事件（过程轨道、环境声、单点音效），
+       不写 dur 时默认只占 0.01 秒——它们的时间跨度在自己身上，不该占游标。 */
+    /* hold 显式盖掉一切：nudge / balloon 这种"覆盖层"有 dur（显示多久），
+       但它不该把后面的动作往后推——气泡和闪烁是同时发生的。
+       不写 hold 就照老规矩算。 */
+    var _take = (a.hold !== undefined)
+      ? a.hold
+      : ((a.dur !== undefined)
+        ? (a.dur - (a.from || 0))
+        : ((a.act === 'proc' || a.act === 'amb' || a.act === 'sfx' || a.act === 'nudge') ? 0.01 : 0.4));
     _cursor = a.t + _take;
   });
 
-  (cfg.script || []).forEach(function (a) {
-    var t = a.t;
+  /* 此刻任务栏上显示的时间。
+     消息时间戳默认取它——QQ 每条消息都带时间，剧本不写也不该是空的空档。 */
+  function clockTextAt(t) {
+    var s = cfg.clock || '';
+    for (var ci = 0; ci < EV.length; ci++) {
+      if (EV[ci].kind === 'clock' && EV[ci].t <= t) s = EV[ci].text;
+    }
+    return s;
+  }
+
+  /* 执行一条动作。t 由调用方给（游标算出 / after 修正 / 动词补发），
+     函数本身不碰时间线——这样动词里"再补一个动作"也不会打乱游标。 */
+  function runAct(a, t) {
     /* after:'<输入框id>' → 等这个框打完最后一个键再动手（剧本不用手算时刻） */
     if (a.after) {
       var te = t;
       TYPES.forEach(function (ty) { if (ty.on === a.after) te = Math.max(te, ty.tEnd); });
       t = te + (a.delay === undefined ? 0.25 : a.delay);
+    }
+
+    /* 注册动词优先：qqReply / openApp / iePage 这些"某类故事的说法"由
+       各集的 vocab-*.js 注册，内核不认识、也不该认识。
+       内核只认物理原语（open / close / type / msg / go / scroll …）。 */
+    if (window.Acts && Acts.has(a.act)) {
+      Acts.get(a.act)(a, t, kitFor(t));
+      return;
     }
     if (a.act === 'dbl' || a.act === 'click') {
       var _sp = speedOf(a);
@@ -629,9 +934,25 @@ function build() {
       }
     } else if (a.act === 'open') {
       var W = WINS[a.win];
-      /* 不写 x / y 就居中——弹窗一般都居中，剧本不用手算 */
-      var ox = a.x === undefined ? Math.round((DW - W.w) / 2) : a.x;
-      var oy = a.y === undefined ? Math.round((DH - 30 - W.h) / 2) : a.y;
+      /* 窗口出现在哪，按"真机会出现在哪"排优先级：
+         1) x / y      —— 舞台调度时才精确指定（片头摆好的三窗叠放）
+         2) cascade:'父窗' —— 从窗口里双击打开的子窗，往右下错 22px 叠在父窗上，
+                          父窗只露出上边、左边一条。这一条是"像人在用电脑"的关键：
+                          并排摆成四宫格是展板，不是操作。
+         3) centerOn    —— 对话框居中于它的属主窗（属性框、确认框、错误框都这样）
+         4) 都没有      —— 屏幕居中 */
+      var mx = DW - W.w, my = DH - 30 - W.h;
+      var ox, oy;
+      if (a.x !== undefined) ox = a.x;
+      else if (a.cascade && st[a.cascade] && st[a.cascade].open) ox = clamp(st[a.cascade].x + 22, 0, mx);
+      else if (a.centerOn && st[a.centerOn] && st[a.centerOn].open) {
+        ox = clamp(Math.round(st[a.centerOn].x + (WINS[a.centerOn].w - W.w) / 2), 0, mx);
+      } else ox = Math.round(mx / 2);
+      if (a.y !== undefined) oy = a.y;
+      else if (a.cascade && st[a.cascade] && st[a.cascade].open) oy = clamp(st[a.cascade].y + 22, 0, my);
+      else if (a.centerOn && st[a.centerOn] && st[a.centerOn].open) {
+        oy = clamp(Math.round(st[a.centerOn].y + (WINS[a.centerOn].h - W.h) / 2), 0, my);
+      } else oy = Math.round(my / 2);
       z = nextZ(W.modal);
       st[a.win].open = true; st[a.win].x = ox; st[a.win].y = oy;
       st[a.win].z = z; st[a.win].tOpen = t;
@@ -682,8 +1003,114 @@ function build() {
       sfx(t, 'click', { gain: 0.45, seed: Math.round(t * 1000) });
       EV.push({ t: t, kind: 'focus', win: a.win, z: z });
       st[a.win].x = a.to.x; st[a.win].y = a.to.y; st[a.win].z = z;
+    } else if (a.act === 'sel' || a.act === 'selall') {
+      /* 文字选中。四种定法，任选一种：
+           all:true                        全选（Ctrl+A）
+           line:2                          选中第 2 行（0 基）
+           find:'雾川省', to:'人'          从这串起到那串止（剧本不用数字符）
+           a:12, b:30                      直接给字符下标（b:-1 表示到结尾）
+         选中是"状态"不是"动作"：它一直有效到下一次 sel 或该字段被点击/输入。 */
+      var src = fieldSource(a.on, t) || '', s0 = 0, s1 = -1;
+      var plain = (a.line === undefined && !a.find && a.a === undefined);
+      if (a.act === 'selall' || a.all || plain) { s0 = 0; s1 = -1; }
+      else if (a.line !== undefined) {
+        var ls = src.split('\n'), acc = 0;
+        var li = Math.max(0, Math.min(a.line, ls.length - 1));
+        for (var lq = 0; lq < li; lq++) acc += ls[lq].length + 1;
+        s0 = acc; s1 = acc + ls[li].length;
+      } else if (a.find) {
+        var i0 = src.indexOf(a.find);
+        if (i0 < 0) console.warn('sel: 找不到「' + a.find + '」');
+        s0 = i0 < 0 ? 0 : i0;
+        if (a.to) {
+          var i1 = src.indexOf(a.to, s0 + a.find.length);
+          s1 = i1 < 0 ? s0 + a.find.length : i1 + a.to.length;
+        } else s1 = s0 + a.find.length;
+      } else { s0 = a.a || 0; s1 = (a.b === undefined ? -1 : a.b); }
+      SELS.push({ t: t, field: a.on, a: s0, b: s1 });
+      /* Ctrl+A 不发声。用鼠标拖选才该有声音，那种写法以后再加（drag:true）。 */
+      if (a.drag) sfx(t, 'click', { gain: 0.4 });
+
+    } else if (a.act === 'copy') {
+      /* 复制：把选中的那段放进剪贴板。没有选中就复制全文（记事本真实行为）。 */
+      var cSrc = textAt(a.on, t);
+      var cSel = selAt(a.on, t, cSrc.length);
+      var cTxt = a.text !== undefined ? a.text : (cSel ? cSrc.slice(cSel.a, cSel.b) : cSrc);
+      CLIPS.push({ t: t, text: cTxt });
+      /* Ctrl+C 全程静音。选区保留——真实机器上复制完那块还是蓝的。 */
+
+    } else if (a.act === 'paste') {
+      /* 粘贴：一段字"啪"地出现，没有击键声。这是整部片子里最省力的叙事装置——
+         观众立刻会问：她是哪儿复制来的？ */
+      var pTxt = a.text !== undefined ? a.text : clipAt(t);
+      if (pTxt) {
+        TYPES.push({ t: t, on: a.on, keys: [{ t: t, kind: 'paste', ch: pTxt }], tEnd: t });
+        var chp = chatOfField(a.on);
+        if (chp && a.send) {
+          var pt = a.sendAt !== undefined ? a.sendAt : t + 0.3;
+          MSGS.push({ t: pt, who: 'me', text: fieldTextAt(a.on, pt),
+                      clock: a.clock || clockTextAt(pt), win: chp.key });
+          CLEARS.push({ t: pt, field: a.on });
+          sfx(pt, 'enter', { seed: 700 + MSGS.length });
+          lastT = Math.max(lastT, pt);
+        }
+      } else {
+        console.warn('paste: 剪贴板是空的');
+      }
+
+    } else if (a.act === 'bs') {
+      /* 整段删除。以前只有"逐键敲错再退格"，删不了已经打进去的一整句。
+         all:true = 全选后删（Ctrl+A 再 Del）；n:3 = 退三下。 */
+      var bn = a.n === undefined ? 1 : a.n, bkeys = [];
+      if (a.all) bkeys.push({ t: t, kind: 'del', all: true });
+      else for (var bi = 0; bi < bn; bi++) bkeys.push({ t: t + bi * 0.09, kind: 'del', n: 1 });
+      TYPES.push({ t: t, on: a.on, keys: bkeys, tEnd: t + (a.all ? 0 : bn * 0.09) });
+      lastT = Math.max(lastT, t + (a.all ? 0 : bn * 0.09));
+
+    } else if (a.act === 'min') {
+      /* 最小化：鼠标自己挪到标题栏那个「−」上点一下，然后窗口收进任务栏。
+         剧本只写一件事，不用自己写 click + 收起两条。 */
+      var mnb = a.win + '-min';
+      /* 路程时长可写 dur：千千是点了「−」就收，但鼠标从播放区走到标题条不短，
+         0.22 秒甩过去像瞬移，剧本要能给个真手速。 */
+      if (OFF[mnb]) clickAt(mnb, t - 0.12, undefined, undefined, a.dur === undefined ? 0.42 : a.dur, undefined, 0.14);
+      MINEV.push({ t: t, win: a.win, min: true });
+
+    } else if (a.act === 'restore') {
+      /* 从任务栏还原：窗口弹回原位、拿到焦点。
+         不点任务栏按钮——那个位置每帧都在重排，量不准；鼠标停在原处更干净。 */
+      MINEV.push({ t: t, win: a.win, min: false });
+      z = nextZ(!!WINS[a.win].modal);
+      st[a.win].z = z;
+      EV.push({ t: t, kind: 'focus', win: a.win, z: z });
+
+    } else if (a.act === 'nudge') {
+      /* 任务栏按钮闪烁：XP 的消息提醒。有消息来了但窗口在最小化，就是这样。
+         闪多久由 dur 定，默认 2.5 秒。只闪任务栏，弹窗另写 balloon。 */
+      FLASHEV.push({ t0: t, t1: t + (a.dur === undefined ? 2.5 : a.dur), win: a.win });
+
+    } else if (a.act === 'hist') {
+      /* 地址栏历史下拉：点一下地址栏右侧那个小箭头。列的是"这台机器搜过什么"，
+         一个字都不用演，观众自己会读。 */
+      var hw = a.win || (cfg.browser && cfg.browser.win);
+      HISTEV.push({ t: t, win: hw, on: a.on !== false });
+      if (a.on !== false) sfx(t, 'click', { gain: 0.45 });
+
     } else if (a.act === 'type') {
       clickAt(a.on, t - 0.08);                       /* 先点进输入框 */
+      /* 点进输入框就取消选区（真实机器：点一下，蓝块就没了） */
+      SELS.push({ t: t - 0.09, field: a.on, a: 0, b: 0 });
+      /* text → segs：剧本只写人话（text:"在吗"），拼音由 CHAR2PY 查出来。
+         这一步在 build 里做一次，genKeys 拿到的仍然是老的 {py,ch} 数组——
+         下游一行没改，老的 segs 写法继续有效（两条路并存，不是替换）。 */
+      if (!a.segs && a.text) a.segs = segsOfText(a.text);
+      /* 往地址栏打字 = 全选后覆盖（真浏览器点一下地址栏就是全选）。
+         不先清掉，第二次输入的网址会接在第一次后面，变成
+         "www.17137.com/www.baidoo.com/…" 这种四不像，然后白屏。
+         聊天输入框除外——那是一句一句往上接的。 */
+      if (!chatOfField(a.on) && a.replace !== false) {
+        CLEARS.push({ t: t - 0.02, field: a.on });
+      }
       var g = genKeys(a, t);
       TYPES.push({ t: t, on: a.on, keys: g.keys, tEnd: g.tEnd });
       lastT = Math.max(lastT, g.tEnd);
@@ -695,8 +1122,15 @@ function build() {
            不写就 tEnd + sendDelay，即打完立刻发。 */
         var ts = a.sendAt !== undefined ? a.sendAt
                : g.tEnd + (a.sendDelay === undefined ? 0.12 : a.sendDelay);
+        /* 发送不可能早于敲完最后一个键。剧本把 sendAt 写早了（想让这句话
+           在对白的某一刻落地），以前会出现两个毛病：消息发出去的是半句，
+           而且剩下的键在清空之后又一个个冒回输入框里（第 01 集 00:57
+           输入框里孤零零剩一个「没」就是这么来的）。这里钳一次，
+           剧本的 sendAt 仍然算数，只是不会早于手停下的那一刻。 */
+        ts = Math.max(ts, g.tEnd + 0.03);
         var lastClock = MSGS.length ? MSGS[MSGS.length - 1].clock : '';
-        MSGS.push({ t: ts, who: 'me', text: fieldTextAt(a.on, ts), clock: a.clock || lastClock, win: chatHere.key });
+        MSGS.push({ t: ts, who: 'me', text: fieldTextAt(a.on, ts),
+                    clock: a.clock || lastClock || clockTextAt(ts), win: chatHere.key });
         CLEARS.push({ t: ts, field: a.on });
         sfx(ts, 'enter', { seed: 700 + MSGS.length });
         lastT = Math.max(lastT, ts);
@@ -719,14 +1153,42 @@ function build() {
       NAVS.push({ t: t, kind: a.act });
       sfx(t, 'nav');
     } else if (a.act === 'scroll') {
-      SCROLLS.push({ t: t, win: a.win, by: a.by, dur: a.dur || 0.6 });
+      /* 三种写法：
+         by: 60            往下滚 60 像素（老写法，积少成多地滚）
+         to: 'floor-2'     滚到某个元素露头为止（"滚到二楼"，剧本不用算像素）
+         to + at:'center'  把这个元素摆到可视区中间（要推近它之前，先用这个） */
+      if (a.to) {
+        var sw = a.win || (cfg.browser && cfg.browser.win);
+        var pad = a.pad === undefined ? 10 : a.pad;
+        var oo = OFF[a.to] || {};
+        if (a.at === 'center') {
+          pad = Math.round(((oo.pageViewH || 0) - (oo.h || 0)) / 2);
+          if (pad < 0) pad = 0;
+        }
+        /* 位置用 measure() 摊开页面时量到的 pageTop。
+           不能在这儿现量：页面平时 display:none，offsetTop 全是 0，
+           现量的结果是"滚到第 0 像素"——剧本写了等于没写。 */
+        var base = (oo.pageTop !== undefined) ? oo.pageTop : pageTopOf(a.to);
+        var target = Math.max(0, base - pad);
+        /* 现在的滚动量要按【看得见的那个量】算：换页会把前一张纸的滚动清零，
+           累计 by 相加早就不等于屏幕上的位置了。拿累计值去减，
+           一滚就滚过头——第 01 集"滚到 8 楼"直接滚成一片空白就是这么来的。 */
+        var curY = (sw === (cfg.browser && cfg.browser.win)) ? pageScrollAt(t) : (function () {
+          var y = 0;
+          SCROLLS.forEach(function (s) { if (s.win === sw) y += s.by; });
+          return y;
+        })();
+        SCROLLS.push({ t: t, win: sw, by: target - curY, dur: a.dur || 0.6 });
+      } else {
+        SCROLLS.push({ t: t, win: a.win, by: a.by, dur: a.dur || 0.6 });
+      }
     } else if (a.act === 'msg') {
       /* mem:18 → 直接生成 18 字左右的内存垃圾（烫/屯/锟斤拷/野指针混排）
          moji:true → 把这句真话按真实字节错位再显示（她说的还是人话，只是读不出来） */
       var mtext = a.text;
       if (a.mem) mtext = memText(a.mem, (a.seed === undefined ? Math.round(t * 100) + 7 : a.seed));
       else if (a.moji) mtext = moji(a.text);
-      MSGS.push({ t: t, who: a.who, text: mtext, clock: a.clock || '', sound: a.sound,
+      MSGS.push({ t: t, who: a.who, text: mtext, clock: a.clock || clockTextAt(t), sound: a.sound,
                   win: ownerKey(a), from: a.from });
     } else if (a.act === 'garble') {
       EV.push({ t: t, kind: 'garble', win: a.win, dur: a.dur, items: normItems(a) });
@@ -818,6 +1280,27 @@ function build() {
     } else if (a.act === 'wait') {
       /* 什么都不干，就是停一会儿（口述剧本里的"等两三秒"）。
          时间已经在上面的游标里累加过了，这里不用做事。 */
+    } else if (a.act === 'black') {
+      /* 黑场。片头切进来之前、片尾收掉之后，屏幕就是黑的——
+         这时候没有桌面、没有光标、没有任务栏，连开机画面都没有。
+         dur 是黑多久；紧接着写一条 boot 就是"按下电源键"。 */
+      BLKEV.push({ t: t, dur: a.dur === undefined ? 1 : a.dur });
+    } else if (a.act === 'send') {
+      /* 按回车把输入框里的字发出去。
+         剧本里 type 写了 send:false 时，就用这一条决定"什么时候按下去"——
+         "打完了，手停在回车上方，愣了两秒"就是靠它和 type 之间的间隔做出来的。 */
+      var sc = null;
+      for (var si2 = 0; si2 < CHATS.length; si2++) if (CHATS[si2].input === a.on) sc = CHATS[si2];
+      if (!sc && CHATS.length) sc = CHATS[0];
+      if (sc) {
+        var stxt = fieldTextAt(a.on || sc.input, t);
+        if (stxt) {
+          MSGS.push({ t: t, who: 'me', text: stxt, clock: a.clock || clockTextAt(t),
+                      win: sc.key });
+          CLEARS.push({ t: t, field: a.on || sc.input });
+          sfx(t, 'enter', { seed: 800 + MSGS.length });
+        }
+      }
     } else if (a.act === 'rclick') {
       /* 右键。on:'desk'（或不写）就是桌面空白处；也可以 on 某个图标 / 窗口里的元素。
          菜单从鼠标当前位置弹出来。 */
@@ -829,38 +1312,18 @@ function build() {
          以前这里写死 'click'，所以右键一直在响左键声。 */
       EV.push({ t: t, kind: 'rclick', on: a.on || 'desk' });
       CLICKS.push({ t: t, on: a.on || 'desk' });
-      var ck = a.kind || 'desk';
-      /* items：这一下右键弹什么菜单，剧本自己说了算。
-         写法：items: ['排列图标(I)', '刷新(R)', 'sep', { label:'粘贴(P)', off:true }, ...]
-           · 字符串      → 显示的字就是它，key 自动 i0 / i1 / i2…
-           · 'sep'       → 分隔线
-           · { label, k?, off?, sub? } → k 是给 ctx {item:'k'} 用的名字；
-                             off 灰掉不可点；sub 右边带小三角 */
-      if (a.items) {
-        ck = 'custom' + (CTX_SEQ++);
-        var ckeys = [], coff = {};
-        a.items.forEach(function (it, i) {
-          if (it === 'sep' || it === '—') { ckeys.push('sep'); return; }
-          var o = (typeof it === 'string') ? { label: it } : it;
-          var key = o.k || ('i' + i);
-          ckeys.push(key);
-          CTX_LABEL[key] = o.label;
-          if (o.off) coff[key] = true;
-          if (o.sub) CTX_SUB[key] = true;
-        });
-        CTX_ITEMS[ck] = ckeys;
-        CTX_OFF[ck] = coff;
-      }
-      CTXEV.push({
-        t: t, kind: ck,
-        x: Math.max(2, Math.min(rp.x, DW - CTX_W - 2)),
-        y: Math.max(2, Math.min(rp.y, DH - 34 - ctxHeight(ck))),
-        until: 1e9
-      });
+      pushCtx(a, t, rp);
     } else if (a.act === 'ctx') {
       /* 在右键菜单里点一项，或者把菜单收起来。
            { act:'ctx', item:'refresh' }  鼠标自己挪到那一项上点下去，菜单随后收起
+           { act:'ctx', pick:'refresh' }  同上（pick 是口语说法，和 item 等价）
            { act:'ctx', on:false }        只是收起（点了别处 / 按了 Esc） */
+      var cpl = (a.item === undefined) ? a.pick : a.item;
+      /* 自己带 items 的 ctx：等于"在这儿弹一个菜单，顺手点它的一项"。
+         剧本不用再单写一条 rclick。 */
+      if (a.items) {
+        pushCtx(a, t, { x: a.x !== undefined ? a.x : cur.x, y: a.y !== undefined ? a.y : cur.y });
+      }
       if (a.on === false) {
         for (var ci = CTXEV.length - 1; ci >= 0; ci--) {
           if (CTXEV[ci].until > t) CTXEV[ci].until = Math.min(CTXEV[ci].until, t);
@@ -871,16 +1334,16 @@ function build() {
           if (CTXEV[cj].t <= t && CTXEV[cj].until > t) { cm = CTXEV[cj]; break; }
         }
         if (cm) {
-          var cidx = CTX_ITEMS[cm.kind].indexOf(a.item);
+          var cidx = CTX_ITEMS[cm.kind].indexOf(cpl);
           /* 灰项点了没反应，菜单也不收——真机就是这样 */
           var coff2 = CTX_OFF[cm.kind] || {};
-          if (cidx >= 0 && !coff2[a.item]) {
+          if (cidx >= 0 && !coff2[cpl]) {
             travel(ctxItemPoint(cm, cidx), t - 0.10, a.dur, { speed: speedOf(a) });
-            EV.push({ t: t, kind: 'click', on: 'ctx-' + a.item });
-            CLICKS.push({ t: t, on: 'ctx-' + a.item });
+            EV.push({ t: t, kind: 'click', on: 'ctx-' + cpl });
+            CLICKS.push({ t: t, on: 'ctx-' + cpl });
             cm.until = Math.min(cm.until, t + 0.06);   /* 点下去菜单就收，别拖 */
             /* 刷新：XP 刷新时桌面图标会消失一瞬再重画出来（约 0.09 秒），没有别的动静 */
-            if (a.item === 'refresh') REFEV.push({ t: t + 0.02 });
+            if (cpl === 'refresh') REFEV.push({ t: t + 0.02 });
           }
         }
       }
@@ -901,6 +1364,36 @@ function build() {
     } else if (a.act === 'net') {
       /* 托盘网络图标：off 灰+红叉 / dialing 闪 / on 亮 */
       NETEV.push({ t: t, state: a.state || 'on' });
+    } else if (a.act === 'proc') {
+      /* 过程轨道：一条"一直在发生"的事。**不占游标**——
+         dur 只表示这条启动动作自己占用多久（默认 0.01，几乎立刻过去），
+         真正的时间跨度由 segs 的 dur 之和决定，而那段时间里剧本可以接着写别的动作。
+         示例：
+           { act:'proc', id:'dl1', segs:[
+               { dur:3,   p:[0.998, 0.9986], sp:[0, 11.8] },   // 速度爬升
+               { dur:12,  p:[0.999, 0.999],  sp:[0, 0] },       // 卡死 12 秒（数字不动，但界面是活的）
+               { dur:1,   p:[0.999, 1],      sp:[0, 0], st:'已完成' }
+           ]}
+         同一个 id 再发一条，就是从那一刻起换一套分段（等于"重新下载"从 0 开始）。
+         求值见 procAt()：段内线性，任意 t 可重算，所以跳帧 / 倒渲 / 分段渲都对。 */
+      PROC.push({ t: t, id: a.id, segs: a.segs || [], endSt: a.endSt || '' });
+    } else if (a.act === 'amb') {
+      /* 环境底层声：铺满 [t, loopTo] 的一层底噪（风扇 / 硬盘 / 电流）。
+         它必须能穿过黑场——片子最后三秒观众什么都看不见，但得听见机器还在转。 */
+      AMBEV.push({ t: t, t0: t, file: a.file || '风扇-循环.wav',
+                   gain: a.gain === undefined ? 0.3 : a.gain,
+                   loopTo: a.loopTo === undefined ? cfg.dur : a.loopTo });
+    } else if (a.act === 'fs') {
+      /* 改一条文件记录。set 里写什么改什么——只改 sizeText 也行，改 name / icon / kind 都行。
+         这是"同一份数据被两个窗口看到"的关键：改完之后，所有读这条记录的窗口
+         下一帧一起变，剧本不需要去通知任何一个窗口。
+         示例：{ act:'fs', id:'d:bk:v', set:{ size:0, sizeText:'0 字节' } } */
+      FSEV.push({ t: t, id: a.id, set: a.set || {} });
+    } else if (a.act === 'fsdel') {
+      /* 删一条。默认进回收站（parent 改成 'recycle'，原目录记在 origParent），
+         写 keep:true 才是彻底删掉（回收站里也看不见）。
+         示例：{ act:'fsdel', id:'d:bk:v' } */
+      FSEV.push({ t: t, id: a.id, del: true, keep: !!a.keep });
     } else if (a.act === 'balloon') {
       /* 右下角气泡。title 是粗体那行，text 是正文；dur 默认 6 秒。 */
       BALEV.push({ t: t, dur: a.dur === undefined ? 6 : a.dur, title: a.title || '', text: a.text || '', icon: a.icon });
@@ -928,7 +1421,92 @@ function build() {
       if (a.type) sfx(t, a.type, { gain: a.gain });
       else sfx(t, 'file', { file: a.file, gain: a.gain });
     }
-  });
+  }
+
+  /* 原语包：给注册动词用。
+     动词只能通过它做事——这样动词不依赖 DOM、不依赖窗口实现，
+     换一套皮肤、换一集剧本都还能跑。 */
+  function kitFor(t) {
+    /* fire(obj, when)：补一条动作。默认落在当前 t；给 when 就落在那一秒——
+       动词要"先弹菜单、半秒后再点"这种一小段动作，靠它拼。 */
+    function fire(obj, when) { runAct(obj, when === undefined ? t : when); }
+    return {
+      t: t,
+      fire: fire,
+      /* 窗口 */
+      open: function (win, o) {
+        o = o || {};
+        fire({ act: 'open', win: win, x: o.x, y: o.y, also: o.also, sound: o.sound, gain: o.gain });
+      },
+      close: function (win) { fire({ act: 'close', win: win }); },
+      focus: function (win) { fire({ act: 'focus', win: win }); },
+      /* 鼠标 */
+      dbl: function (on, o) {
+        o = o || {};
+        fire({ act: 'dbl', on: on, fx: o.fx, fy: o.fy, dur: o.dur, speed: o.speed, dwell: o.dwell });
+      },
+      click: function (on, o) {
+        o = o || {};
+        fire({ act: 'click', on: on, fx: o.fx, fy: o.fy, dur: o.dur, speed: o.speed, dwell: o.dwell });
+      },
+      move: function (x, y, o) {
+        o = o || {};
+        fire({ act: 'move', x: x, y: y, dur: o.dur, speed: o.speed });
+      },
+      /* 文字 */
+      type: function (on, text, o) {
+        o = o || {};
+        fire({ act: 'type', on: on, text: text, segs: o.segs, send: o.send,
+               sendDelay: o.sendDelay, sendAt: o.sendAt, clock: o.clock,
+               gap: o.gap, commitGap: o.commitGap, typo: o.typo, seed: o.seed });
+      },
+      send: function (on, o) {
+        o = o || {};
+        fire({ act: 'send', on: on, clock: o.clock });
+      },
+      msg: function (o) { fire({ act: 'msg', who: o.who, text: o.text, clock: o.clock,
+                                  win: o.win, from: o.from, moji: o.moji, mem: o.mem, seed: o.seed }); },
+      /* 浏览器 */
+      go: function (url) { fire({ act: 'go', url: url }); },
+      scroll: function (o) { fire({ act: 'scroll', win: o.win, by: o.by, dur: o.dur }); },
+      /* 其他装置 */
+      skin: function (o) { fire({ act: 'skin', win: o.win, mode: o.mode, dur: o.dur,
+                                  spread: o.spread, seed: o.seed, to: o.to }); },
+      /* 镜头：在剧本里现插一个关键帧（cameraZoom 这类动词用）。
+         整集的静态 CAMERA 表仍然照旧，两者合并后按时间排序。 */
+      cam: function (o) {
+        CAMEV.push({ t: t, s: o.s === undefined ? 1.4 : o.s, on: o.on, follow: o.follow,
+                     cx: o.cx, cy: o.cy, dx: o.dx, dy: o.dy,
+                     move: o.move, ease: o.ease });
+      },
+      clock: function (text) { fire({ act: 'clock', text: text }); },
+      tt: function (o) { fire({ act: 'tt', kind: o.kind, idx: o.idx, seek: o.seek, sound: o.sound }); },
+      balloon: function (o) { fire({ act: 'balloon', title: o.title, text: o.text,
+                                     icon: o.icon, dur: o.dur, sound: o.sound }); },
+      sfx: function (o) { fire({ act: 'sfx', type: o.type, file: o.file, gain: o.gain }); },
+      wait: function (dur) { fire({ act: 'wait', dur: dur }); },
+      /* 查询 */
+      win: function (key) { return WINS[key] || null; },
+      isOpen: function (key) {
+        var s0 = stateAt(t)[key];
+        return !!(s0 && s0.open);
+      },
+      clockText: function () { return clockTextAt(t); },
+      openWins: function () {
+        var out = [];
+        for (var k2 in WINS) {
+          var s2 = stateAt(t)[k2];
+          if (s2 && s2.open) out.push(k2);
+        }
+        return out;
+      },
+      mouse: function () { return mouseAt(t); },
+      fieldText: function (fid) { return fieldTextAt(fid, t); },
+      cfg: cfg
+    };
+  }
+
+  (cfg.script || []).forEach(function (a) { runAct(a, a.t); });
 
   /* 初始聊天记录（每个聊天窗各自一段历史） */
   CHATS.forEach(function (c) {
@@ -985,8 +1563,10 @@ function build() {
   }
 
   /* 镜头关键帧：可写死坐标，也可让引擎按窗口落点 / 某个元素算
-     on:'p5' 就是"把镜头对准这个元素"，比手算 dx/dy 靠谱得多 */
-  CAM = (cfg.camera || []).map(function (c) {
+     on:'p5' 就是"把镜头对准这个元素"，比手算 dx/dy 靠谱得多。
+     CAMERA 表（整集静态）+ CAMEV（剧本里 cameraZoom 这类动词现插的关键帧）合并，
+     按时间排序——静态表和即时动作两条路并存，谁也不用改谁。 */
+  CAM = (cfg.camera || []).concat(CAMEV).map(function (c) {
     var p = { x: DW / 2, y: DH / 2 };
     if (c.cx !== undefined) p = { x: c.cx, y: c.cy };
     else if (c.on) {
@@ -994,25 +1574,32 @@ function build() {
                                     c.fy === undefined ? 0.5 : c.fy);
       p.x += c.dx || 0; p.y += c.dy || 0;
     } else if (c.follow) {
-      var w = st[c.follow];
+      var w = stateAt(c.t)[c.follow];
       p = { x: w.x + WINS[c.follow].w / 2, y: w.y + WINS[c.follow].h / 2 };
       p.x += c.dx || 0; p.y += c.dy || 0;
     } else if (c.between) {
-      var A = c.between[0], B = c.between[1];
-      var ax = st[A].x + WINS[A].w / 2, ay = st[A].y + WINS[A].h / 2;
-      var bx = st[B].x + WINS[B].w / 2, by = st[B].y + WINS[B].h / 2;
+      var sa2 = stateAt(c.t), A = c.between[0], B = c.between[1];
+      var ax = sa2[A].x + WINS[A].w / 2, ay = sa2[A].y + WINS[A].h / 2;
+      var bx = sa2[B].x + WINS[B].w / 2, by = sa2[B].y + WINS[B].h / 2;
       p = { x: (ax + bx) / 2 + (c.dx || 0), y: (ay + by) / 2 + (c.dy || 0) };
     }
     return { t: c.t, s: c.s, cx: p.x, cy: p.y, move: c.move, ease: c.ease };
-  });
+  }).sort(function (a, b) { return a.t - b.t; });
   if (!CAM.length) CAM = [{ t: 0, s: 1, cx: DW / 2, cy: DH / 2 }, { t: cfg.dur, s: 1, cx: DW / 2, cy: DH / 2 }];
+  /* 只有一条镜头关键帧（剧本用 cameraZoom 动词现插的）时，lerpTrack 会把
+     "第一帧之前"也当成那一帧——整片从 0 秒就处于推近状态，任务栏被切掉。
+     补一条 0 秒的全景基线。片头本身就是推近的集（CAM[0].t === 0）不受影响。 */
+  else if (CAM[0].t > 0) CAM.unshift({ t: 0, s: 1, cx: DW / 2, cy: DH / 2 });
 
   /* 音效时间表：与画面同源，保证音画同步 */
   MSGS.forEach(function (m) { if (m.t > 0 && m.who !== 'me' && m.sound !== false) sfx(m.t, 'msg'); });
   TYPES.forEach(function (ty) {
     ty.keys.forEach(function (kk, i) {
-      /* 空格 / 退格用大键音色；其余字母键走 9 种变体轮换 */
-      var type = (kk.kind === 'space' || kk.kind === 'bs') ? 'space' : 'key';
+      /* 粘贴是静音的：Ctrl+V 不发声，一大段字"啪"地出现才是对的。
+         出声就把"她不是打的"这件事说破了。 */
+      if (kk.kind === 'paste') return;
+      /* 空格 / 退格 / 整段删除用大键音色；其余字母键走 9 种变体轮换 */
+      var type = (kk.kind === 'space' || kk.kind === 'bs' || kk.kind === 'del') ? 'space' : 'key';
       sfx(kk.t, type, { seed: Math.round(kk.t * 1000) + i });
     });
   });
@@ -1087,6 +1674,18 @@ function navAt(t) {
     else if (n.kind === 'forward' && idx < hist.length - 1) { idx++; tLoad = n.t; }
   }
   return { url: hist[idx], tLoad: tLoad, canBack: idx > 0, canForward: idx < hist.length - 1 };
+}
+
+/* 页面当前的滚动量 = 累计滚动 - 上一次换页时的累计滚动。
+   换页就是换了一张纸，滚动位置必须回到顶上（真浏览器就是这样）；
+   不这么做，前一页往下滚过的像素会整段带进下一页——
+   第 01 集百度结果页第一屏凭空少了 480px 就是这条。 */
+function pageScrollAt(t) {
+  var w = cfg.browser && cfg.browser.win;
+  if (!w) return 0;
+  var nv = navAt(t);
+  var base = (nv.tLoad >= 0) ? scrollAt(w, nv.tLoad) : 0;
+  return scrollAt(w, t) - base;
 }
 
 /* ============================================================
@@ -1331,7 +1930,49 @@ function camAt(t) {
  * ============================================================ */
 var previewCam = true;   /* 预览时用 CSS 模拟镜头；出片时关掉，改由后期裁切 */
 
+/* 候选条：弹在插入符正下方（Windows 输入法就是这么弹的，
+   不是挂在输入框底边上——挂底边会压住窗口底栏按钮）。
+   必须在 renderAt 的最后调用：这时候网页已经切到该有的那一页、窗口也已经摆好，
+   量出来的插入符位置才是这一帧的真实位置。 */
+function drawIME(ime) {
+  var st = stateAt(renderAt.t || 0);
+  var field = ime.field, key = ime.key;
+  if (!ime.comp || !field || !OWNER[field] || !st[OWNER[field]] || !st[OWNER[field]].open) {
+    $ime.style.display = 'none';
+    return;
+  }
+  $ime.style.display = 'block';
+  var c = '';
+  /* 高亮：正在敲字母时高亮第 1 个（真实输入法的样子）；
+     按数字键那一瞬间高亮被选中的那个。 */
+  var hi = (key.kind === 'num') ? key.sel : 0;
+  key.cand.forEach(function (wd, i) {
+    c += '<span class="c' + (i === hi ? ' sel' : '') + '"><span class="n">' + (i + 1) + '</span>' + esc(wd) + '</span>';
+  });
+  c += '<span class="pg"><i>◀</i><i>▶</i></span>';
+  $imecand.innerHTML = c;
+
+  var dr = $desk.getBoundingClientRect();
+  /* 桌面在预览里是缩放的（成片模式不缩放）：先按缩放比换回桌面坐标 */
+  var sc = dr.width / DW || 1;
+  var cn = document.querySelector('#' + field + ' .caret');
+  var cr = cn ? cn.getBoundingClientRect() : null;
+  if (cr && (cr.width || cr.height)) {
+    $ime.style.left = Math.round((cr.left - dr.left) / sc) + 'px';
+    $ime.style.top  = Math.round((cr.bottom - dr.top) / sc + 1) + 'px';
+  } else {
+    var o0 = OFF[field], ow0 = st[OWNER[field]];
+    $ime.style.left = (ow0.x + (o0 ? o0.x : 0) + 6) + 'px';
+    $ime.style.top  = (ow0.y + (o0 ? o0.y : 0) + 24) + 'px';
+  }
+  var iw = $ime.offsetWidth, dw = $desk.clientWidth;
+  if (parseFloat($ime.style.left) + iw > dw - 4) {
+    $ime.style.left = Math.max(2, dw - 4 - iw) + 'px';
+  }
+}
+
 function renderAt(t) {
+  renderAt.t = t;
   var st = stateAt(t), k, top = null, zmax = -1, mtop = null;
   for (k in st) {
     if (k === '__t') continue;
@@ -1346,30 +1987,96 @@ function renderAt(t) {
   for (k in WINS) {
     var w = st[k], e = WINS[k].el;
     if (!w.open) { e.style.display = 'none'; continue; }
+    /* 最小化：窗口还在（任务栏上那个按钮也还在），只是不显示。
+       XP 收窗是瞬时动作，没有过渡——见下面 min 分支的处理。 */
+    var mnEv = null;
+    MINEV.forEach(function (ev) { if (ev.win === k && ev.t <= t) mnEv = ev; });
+    if (mnEv) {
+      var mAge = t - mnEv.t;
+      if (mnEv.min) {
+        /* XP 的「−」一按就没了：没有 Win7 那种缩成缩略图再淡出的动画。
+           以前给 0.13 秒半透明缩放，中间帧会透出底下的聊天窗，像一块玻璃，
+           一眼是后来的系统；就算压到 2 帧，抽帧照样能抓到半透明的鬼影。
+           真的机器上是"啪"一下消失，任务栏那个按钮亮起来——就这么收。 */
+        if (mAge > 0) { e.style.display = 'none'; continue; }
+        e.style.display = 'block';
+        e.style.left = w.x + 'px'; e.style.top = w.y + 'px'; e.style.zIndex = 100 + w.z;
+        if (WINS[k].frame) WINS[k].frame(t);
+        continue;
+      }
+      /* XP 的窗是"啪"一下出来的：没有从 60% 长到 100% 那套缩放。
+         以前留 0.14 秒缩放，等于给每个窗口都加了现代 UI 的弹出动画，
+         一眼就不是 2008 年的机器。这里只保留显示，不给任何过渡。 */
+      if (mAge < 0.14) {
+        e.style.display = 'block';
+        e.style.opacity = 1;
+        e.style.transform = 'none';
+        e.style.left = w.x + 'px'; e.style.top = w.y + 'px';
+        e.style.zIndex = 100 + w.z;
+        var topNow = false;
+        for (var kk2 in st) if (st[kk2].open && st[kk2].z > w.z) topNow = true;
+        e.classList.toggle('inactive', topNow);
+        if (WINS[k].frame) WINS[k].frame(t);
+        continue;
+      }
+    }
     e.style.display = 'block';
     e.style.left = w.x + 'px'; e.style.top = w.y + 'px';
     e.style.zIndex = 100 + w.z;
-    var u = Math.min(1, (t - w.tOpen) / 0.14);
-    e.style.opacity = u;
-    e.style.transform = 'scale(' + (0.94 + 0.06 * u) + ')';
+    e.style.opacity = 1;
+    e.style.transform = 'none';
     e.classList.toggle('inactive', k !== top);
+    /* 标题也能随时间变：资源管理器一扇窗走三层，标题栏必须跟着换
+       （"我的电脑" 停在 D:\备份 上，一帧就能被看出是贴图）。
+       titleTexts:[{t,title}] 和地址栏的 paths 用同一串时刻。 */
+    if (WINS[k].titleTexts) {
+      var ttl = WINS[k].title;
+      WINS[k].titleTexts.forEach(function (x) { if (x.t <= t) ttl = x.title; });
+      var tte = el(k + '-ttext');
+      if (tte && tte.textContent !== ttl) tte.textContent = ttl;
+    }
     /* 窗口工厂的逐帧刷新（进度条、逐字吐字、控制台输出等），必须早于异常层 */
     if (WINS[k].frame) WINS[k].frame(t);
   }
 
   /* 任务栏按钮：随打开的窗口生成（弹窗不占任务栏，和 XP 一致） */
   var tb = '', order = [];
-  for (k in WINS) if (st[k].open && !WINS[k].modal) order.push(k);
+  for (k in WINS) if (st[k].open && !WINS[k].modal && !WINS[k].noTask) order.push(k);
   order.sort(function (a, b) { return st[a].tOpen - st[b].tOpen; });
+  /* 按钮宽度要按数量缩：以前写死 146px + 间隔 150，
+     开到第 7 个窗口就顶到托盘上去了（真机 XP 会自动压窄）。
+     托盘 + 时钟大概吃掉 200px，剩下的均分，最窄 92px。 */
+  var tbn = order.length;
+  var tstep = Math.min(150, Math.floor((DW - 200) / Math.max(1, tbn)));
+  var tbw = Math.max(92, tstep - 4);
   order.forEach(function (key, i) {
-    tb += '<div class="tbtn' + (key === top ? ' on' : '') + '" style="left:' + (i * 150) + 'px">' +
-          '<img src="' + WINS[key].icon + '">' + esc(WINS[key].title) + '</div>';
+    /* 皮肤没给 icon 就不画 <img>——以前这里直接拼 src="undefined"，
+       任务栏每重画一次就 404 一次（file:// 下刷屏，但画面看不出来）。 */
+    var ic = WINS[key].icon;
+    /* 最小化的窗口按钮是"凸"的（去掉 on），而且位置不变——XP 里它不会消失。
+       未读闪烁时加 flash，颜色由 t 算，不用 CSS 动画（那会跟真实时钟走）。 */
+    var isMin = minAt(key, t);
+    var fl = flashAt(key, t);
+    /* 任务栏上的字跟着标题走：资源管理器导航时，标题变了按钮也得变
+       （按钮还写着"我的电脑"、窗里已经在 D:\备份，是最容易穿帮的一处） */
+    var tbtnTitle = WINS[key].title;
+    if (WINS[key].titleTexts) {
+      WINS[key].titleTexts.forEach(function (x) { if (x.t <= t) tbtnTitle = x.title; });
+    }
+    tb += '<div class="tbtn' + ((key === top && !isMin) ? ' on' : '') +
+          (fl === 1 ? ' flash' : '') + '" id="tb-' + key + '"' +
+          ' style="left:' + (i * tstep) + 'px;width:' + tbw + 'px">' +
+          (ic ? '<img src="' + ic + '">' : '') + esc(tbtnTitle) + '</div>';
   });
   $tbtns.innerHTML = tb;
 
   /* 输入框：已上屏文字 + 正在敲的拼音 + 光标；敲拼音时下方弹候选条 */
   var activeField = null, activeKey = null;
-  TYPES.forEach(function (ty) { if (ty.t <= t) activeField = ty.on; });
+  /* "这个框现在有焦点"有寿命：打完最后一个键再宽限 1 秒，之后就算失焦。
+     以前它一路记到片尾，结果地址栏打完一次网址就永远停在"正在打字"状态，
+     页面翻到哪儿地址栏都还是上一次手打的那半截（点贴吧链接进去，
+     地址栏还写着 news.xinlang.com.cn）。真实浏览器是回车那一刻就换成完整地址。 */
+  TYPES.forEach(function (ty) { if (ty.t <= t && t <= ty.tEnd + 1.0) activeField = ty.on; });
   TYPES.forEach(function (ty) {
     if (ty.on !== activeField) return;
     ty.keys.forEach(function (kk) { if (kk.t <= t) activeKey = kk; });
@@ -1383,39 +2090,21 @@ function renderAt(t) {
     var txt = fieldTextAt(f, t) + (f === activeField ? composing : ''), n = el(f);
     if (!n) continue;
     var caret = (f === activeField) ? '<span class="caret"></span>' : '';
-    n.innerHTML = esc(txt) + caret;
-  }
-  if (composing && activeField && OWNER[activeField] && st[OWNER[activeField]] && st[OWNER[activeField]].open) {
-    $ime.style.display = 'block';
-    var c = '';
-    /* 高亮：正在敲字母时高亮第 1 个（真实输入法的样子）；
-       按数字键那一瞬间高亮被选中的那个。 */
-    var hi = (activeKey.kind === 'num') ? activeKey.sel : 0;
-    activeKey.cand.forEach(function (wd, i) {
-      c += '<span class="c' + (i === hi ? ' sel' : '') + '"><span class="n">' + (i + 1) + '</span>' + esc(wd) + '</span>';
-    });
-    c += '<span class="pg"><i>◀</i><i>▶</i></span>';
-    $imecand.innerHTML = c;
-    /* 候选条跟光标走：Windows 输入法的候选窗是弹在插入符正下方，
-       不是挂在输入框底边上（挂底边会压住窗口底栏按钮）。 */
-    var cn = document.querySelector('#' + activeField + ' .caret');
-    var dr = $desk.getBoundingClientRect();
-    if (cn) {
-      var cr = cn.getBoundingClientRect();
-      $ime.style.left = Math.round(cr.left - dr.left) + 'px';
-      $ime.style.top  = Math.round(cr.bottom - dr.top + 1) + 'px';
+    /* 有选区就画反白：XP 的选中色是 #316ac5 实底白字。
+       选区里不画光标——真实输入框选中时也没有插入符。 */
+    var sSel = selAt(f, t, txt.length);
+    if (sSel) {
+      n.innerHTML = esc(txt.slice(0, sSel.a)) +
+                    '<span class="txt-sel">' + esc(txt.slice(sSel.a, sSel.b)) + '</span>' +
+                    esc(txt.slice(sSel.b));
     } else {
-      var o0 = OFF[activeField], ow0 = st[OWNER[activeField]];
-      $ime.style.left = (ow0.x + o0.x + 6) + 'px';
-      $ime.style.top  = (ow0.y + o0.y + 24) + 'px';
+      n.innerHTML = esc(txt) + caret;
     }
-    var iw = $ime.offsetWidth, dw = $desk.clientWidth;
-    if (parseFloat($ime.style.left) + iw > dw - 4) {
-      $ime.style.left = Math.max(2, dw - 4 - iw) + 'px';
-    }
-  } else {
-    $ime.style.display = 'none';
   }
+  /* 候选条要等窗口、网页都摆到这一帧该在的位置之后再量——所以这里只记下来，
+     到 renderAt 最后一步再画（见 drawIME）。以前在这儿直接量，量到的是上一帧
+     的布局：网页还 display:none，插入符 rect 全是 0，候选条就贴在屏幕左上角。 */
+  var imeNow = { field: activeField, key: activeKey, comp: composing };
 
   /* 聊天记录：每个聊天窗只画属于自己的消息（共用一个 MSGS，靠 win 分流） */
   CHATS.forEach(function (c, ci) {
@@ -1444,7 +2133,18 @@ function renderAt(t) {
                 '<div class="mtext" id="' + mid + '">' + esc(m.text) + '</div></div>';
     });
     var box = el(c.msgs);
-    if (box) box.innerHTML = html;
+    if (box) {
+      box.innerHTML = html;
+      /* 装不下的时候才贴到底（新消息可见）；装得下时留在顶部。
+         这一步也是 t 的纯函数：scrollTop 只由当前内容高度决定。
+         但"往上翻聊天记录"也是真事（第 01 集 00:38 他就翻了十几屏）：
+         scroll 动作写 {win:'chat', by:-110} 时，偏移量由 scrollAt 给，
+         maxY + 负偏移 = 往上；全都钳在 [0, maxY] 里，
+         所以跳帧、倒渲、分段渲出来的滚动位置都一样。 */
+      var maxY = Math.max(0, box.scrollHeight - box.clientHeight);
+      var off = scrollAt(c.key, t);
+      box.scrollTop = Math.max(0, Math.min(maxY, maxY + off));
+    }
     /* 底栏「聊天记录(n)」的 n 是当前条数（真实版就是这样显示） */
     var hb = c.hist ? el(c.hist) : null;
     if (hb) hb.textContent = '聊天记录(' + cnt + ')';
@@ -1465,7 +2165,7 @@ function renderAt(t) {
     for (var i = 0; i < pgs.length; i++) {
       var pg = pgs[i], isCur = pg.getAttribute('data-url') === nav.url && loaded;
       pg.style.display = isCur ? 'block' : 'none';
-      if (isCur) pg.style.transform = 'translateY(' + (-scrollAt(b.win, t)) + 'px)';
+      if (isCur) pg.style.transform = 'translateY(' + (-pageScrollAt(t)) + 'px)';
     }
     /* 标题只写自己那个 span（<k>-ttext），别碰整个标题栏。
        老剧本写的是 titleSlot:'<k>-title'（整个标题栏），这里兼容一下：
@@ -1607,6 +2307,18 @@ function renderAt(t) {
     var cls = nst === 'on' ? 'on' : (nst === 'dialing' ? (blink ? 'on' : 'off') : 'off');
     if (tn.className !== cls) tn.className = cls;
   }
+  /* 托盘图标的"工作中"闪烁（迅雷在下载、防火墙在拦东西）。
+     同一件事：由 t 算相位，不靠 CSS animation——逐帧截图时才不会飘。 */
+  (cfg.tray || []).forEach(function (it) {
+    if (typeof it === 'string' || !it.pulse || !it.id) return;
+    var e = el(it.id); if (!e) return;
+    var on = false;
+    it.pulse.forEach(function (x) {
+      if (t >= x[0] && t < x[1]) on = (Math.floor((t - x[0]) * 5) % 2 === 0);
+    });
+    var want = (on && it.on) ? it.on : it.src;
+    if (e.getAttribute('src') !== want) e.setAttribute('src', want);
+  });
   var bal = null;
   for (var bi2 = 0; bi2 < BALEV.length; bi2++) {
     var be = BALEV[bi2];
@@ -1699,6 +2411,21 @@ function renderAt(t) {
     }
   }
 
+  /* 黑场：压在开机和屏保之上。存在黑场时它们都不用算了——
+     那一段屏幕本来就是黑的，省下重绘（长片里这段能省不少）。 */
+  var blk = null;
+  for (var bi2 = 0; bi2 < BLKEV.length; bi2++) {
+    var bv = BLKEV[bi2];
+    if (t >= bv.t && t < bv.t + bv.dur) blk = bv;
+  }
+  if ($blk) {
+    if (blk) {
+      if ($blk.style.display !== 'block') $blk.style.display = 'block';
+    } else if ($blk.style.display !== 'none') {
+      $blk.style.display = 'none';
+    }
+  }
+
   /* 屏保：整块屏幕被黑底+管道盖住，鼠标指针同时消失（真实屏保不画光标）。
      每帧重画，画面只跟 (seed, t) 有关，所以跳帧/重渲都一样。 */
   var sson = null;
@@ -1733,7 +2460,7 @@ function renderAt(t) {
   $cursor.style.transform = 'translate(' + mp.x + 'px,' + mp.y + 'px) scale(' + cs + ')';
   /* 屏保期间不画光标：真实屏保里连指针都是没有的（系统把它藏了）。
      开机期间更没有——那时候系统还没把光标交给用户。 */
-  $cursor.style.display = (bt || (sson && sson.on)) ? 'none' : 'block';
+  $cursor.style.display = (blk || bt || (sson && sson.on)) ? 'none' : 'block';
 
   /* 镜头：出片时什么都不做（交给后期裁切）；预览时用 CSS 模拟一下 */
   if (previewCam) {
@@ -1743,6 +2470,9 @@ function renderAt(t) {
   } else {
     $desk.style.transform = 'none';
   }
+
+  /* 最后一层：候选条。窗口和网页都已经摆好了，这时候量插入符才是对的 */
+  drawIME(imeNow);
 }
 
 /* ============================================================
@@ -1812,10 +2542,177 @@ function playSfx(e) {
 
 /* 给导出器用：完整的音效时间表（文件名 + 增益） */
 function sfxTable() {
-  return SFX.map(function (e) {
+  var out = SFX.map(function (e) {
     return { t: +e.t.toFixed(4), file: sfxFile(e), gain: +sfxGain(e).toFixed(3) };
   }).filter(function (e) { return !!e.file; });
+  /* 环境底层声：一条铺满 [t, loopTo] 的事件，混音时按采样长度反复贴。
+     loop:true 是在告诉 render.js「这不是响一下，是"一直在响"」——
+     这两件事在数据上必须分开表示，否则风扇永远是"每两秒叮一下"。 */
+  AMBEV.forEach(function (a) {
+    out.push({ t: +a.t.toFixed(4), file: a.file, gain: +a.gain.toFixed(3),
+               loop: true, loopTo: +a.loopTo.toFixed(4) });
+  });
+  out.sort(function (a, b) { return a.t - b.t; });
+  return out;
 }
+
+/* ---------- 过程轨道求值 ----------
+ * procAt('dl1', t) → { p, sp, st, seg, k, done, t }
+ *   p  进度 0..1 · sp 速度 · st 状态文字 · seg/k 在第几段、段内进度
+ * 严格是 t 的纯函数：同一条轨道，任何时刻单独问都有唯一答案，
+ * 所以任意跳帧、倒着渲、只渲中间 8 秒，结果都一样。
+ */
+function numAt(v, k) {
+  if (v === undefined || v === null) return null;
+  if (typeof v === 'number') return v;
+  if (!v.length) return null;
+  if (v.length === 1) return v[0];
+  return v[0] + (v[1] - v[0]) * k;
+}
+function procAt(id, t) {
+  var e = null;
+  for (var i = 0; i < PROC.length; i++) {
+    if (PROC[i].id === id && PROC[i].t <= t) e = PROC[i];
+  }
+  if (!e) return null;
+  var total = 0, s;
+  for (s = 0; s < e.segs.length; s++) total += (e.segs[s].dur === undefined ? 0.4 : e.segs[s].dur);
+  var u = t - e.t, acc = 0;
+  for (s = 0; s < e.segs.length; s++) {
+    var g = e.segs[s], d = (g.dur === undefined ? 0.4 : g.dur);
+    var last = (s === e.segs.length - 1);
+    if (u < acc + d || last) {
+      var k = d > 0 ? (u - acc) / d : 1;
+      if (k < 0) k = 0;
+      if (k > 1) k = 1;
+      var pp = numAt(g.p, k);
+      /* 状态文字的优先级：走到 100% 就是走完了（endSt 兜底），
+         否则用段内写的，再否则留空让皮肤自己按速度描述。 */
+      var stt = (pp !== null && pp >= 1)
+        ? (e.endSt || '已完成')
+        : ((last && u >= total && e.endSt) ? e.endSt : (g.st || ''));
+      return {
+        p: pp, sp: numAt(g.sp, k), st: stt,
+        seg: s, k: k, done: u >= total, t: u
+      };
+    }
+    acc += d;
+  }
+  return null;
+}
+
+/* ---------- 虚拟文件系统求值 ----------
+ * 全部是 t 的纯函数，和 procAt 同一路子：不累加、不记"当前状态"，
+ * 每条记录都是"初始记录 + 到 t 为止的事件"现算出来的。
+ *
+ *   fsRec(id, t)       一条记录的当前样子（含 parent / del 状态）
+ *   fsKids(dir, t)     某个目录里此刻有哪些条目（已排序：目录在前）
+ *   fsSize(id, t)      字节数；目录递归汇总（sum:true 的目录靠它显示"0 字节"）
+ *   fsText(id, t)      列表/属性框里显示的大小文字
+ *   fsList(dir, t)     filelist 插槽直接吃的行数组
+ */
+function fsIcon(v, isDir) {
+  if (!v) return 'assets/icons/' + (isDir ? 'folder.png' : 'textfile.png');
+  return v.indexOf('/') >= 0 ? v : 'assets/icons/' + v;
+}
+function fmtSize(n) {
+  if (!n) return '0 字节';
+  var u = ['字节', 'KB', 'MB', 'GB', 'TB'], i = 0, v = n;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  if (i === 0) return v + ' 字节';
+  var s = (v >= 100) ? String(Math.round(v))
+        : (v >= 10) ? v.toFixed(1).replace(/\.0$/, '')
+        : v.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  return s + ' ' + u[i];
+}
+function fsRec(id, t) {
+  if (!FS0 || !FS0[id]) return null;
+  var r = {}, k;
+  for (k in FS0[id]) r[k] = FS0[id][k];
+  r.id = id;
+  r.type = r.type || 'file';
+  var gone = false, baseParent = r.parent;
+  for (var i = 0; i < FSEV.length; i++) {
+    var e = FSEV[i];
+    if (e.id !== id || e.t > t) continue;
+    if (e.del) {
+      if (e.keep) { gone = true; }
+      else {
+        if (r.origParent === undefined) r.origParent = baseParent;
+        r.parent = 'recycle';
+      }
+    } else if (e.set) {
+      for (k in e.set) r[k] = e.set[k];
+      /* 显式改了 parent（从回收站里"还原"）就把"原来的位置"抹掉 */
+      if (e.set.parent !== undefined) { delete r.origParent; baseParent = e.set.parent; }
+    }
+  }
+  r.del = gone;
+  return r;
+}
+function fsKids(dir, t) {
+  var out = [];
+  for (var id in FS0) {
+    if (id === dir) continue;
+    var r = fsRec(id, t);
+    if (!r || r.del || r.parent !== dir) continue;
+    if (r.at !== undefined && t < r.at) continue;
+    /* 回收站是引擎自动补的目录（parent 为 ''），但真机"我的电脑"里没有它——
+       它只在桌面上当图标。noList 就是给这种"有记录、不该出现在列表里"的条目用的。 */
+    if (r.noList) continue;
+    out.push(r);
+  }
+  out.sort(function (a, b) {
+    var da = a.type === 'dir' ? 0 : 1, db = b.type === 'dir' ? 0 : 1;
+    if (da !== db) return da - db;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'zh');
+  });
+  return out;
+}
+var _fsDepth = 0;
+function fsSize(id, t) {
+  var r = fsRec(id, t);
+  if (!r || r.del) return 0;
+  if (r.type === 'dir') {
+    if (_fsDepth > 8) return 0;            /* 防环：数据写错了也不至于把渲染卡死 */
+    _fsDepth++;
+    var s = 0, kids = fsKids(id, t);
+    for (var i = 0; i < kids.length; i++) s += fsSize(kids[i].id, t);
+    _fsDepth--;
+    return s;
+  }
+  return typeof r.size === 'number' ? r.size : 0;
+}
+function fsText(id, t) {
+  var r = fsRec(id, t);
+  if (!r || r.del) return '';
+  if (r.type === 'dir') {
+    if (r.sum) return fmtSize(fsSize(id, t));
+    return r.sizeText === undefined ? '' : r.sizeText;
+  }
+  if (r.sizeText !== undefined) return r.sizeText;
+  return fmtSize(r.size || 0);
+}
+function fsList(dir, t) {
+  return fsKids(dir, t).map(function (r) {
+    return {
+      id: r.id,
+      name: r.name,
+      icon: fsIcon(r.icon, r.type === 'dir'),
+      size: fsText(r.id, t),
+      kind: r.kind || (r.type === 'dir' ? '文件夹' : ''),
+      date: r.date || '',
+      at: r.at
+    };
+  });
+}
+/* 挂到 window 上必须【在这里】就做，不能等 start 末尾——
+   measure() 要在量坐标之前跑一遍所有窗口的 frame()，那时窗口工厂（windows.js）
+   会来问 window.fsList，晚一步就量不到动态生成的行，剧本点文件行全部点空。
+   FS0 是 start 里才装的，但这里挂的只是函数引用，调用时才读，没问题。 */
+window.fsRec = fsRec; window.fsKids = fsKids;
+window.fsSize = fsSize; window.fsText = fsText;
+window.fsList = fsList; window.fmtSize = fmtSize;
 
 /* ============================================================
  * 10. 播放器
@@ -1905,6 +2802,13 @@ window.DesktopEngine = {
     window.camAt = camAt;
     window.mouseAt = mouseAt;   /* 工具用：查某一时刻鼠标在哪 */
     window.sfxTable = sfxTable;
+    window.procAt = procAt;     /* 皮肤用：查某条过程轨道在 t 时刻的值 */
+    window.selAt = selAt;       /* 皮肤用：查某字段此刻被选中的字符区间 */
+    window.textAt = textAt;     /* 皮肤用：查某个文档/输入框此刻的全文（记事本要它） */
+    window.clipAt = clipAt;     /* 皮肤用：剪贴板里现在是什么 */
+    window.minAt = minAt;
+    window.histAt = histAt;
+    /* fsRec / fsList 等在 fsList 定义处就已经挂上去了（measure 要早用），这里不重复挂 */
     window.__keys = function () {              /* 打字时间表，给截图脚本挑帧用 */
       var out = [];
       TYPES.forEach(function (ty) { ty.keys.forEach(function (k) { out.push({ t: k.t, on: ty.on, kind: k.kind, py: k.py }); }); });
@@ -1918,11 +2822,21 @@ window.DesktopEngine = {
       previewCam = false;
       $desk.style.transform = 'none';
     };
+    /* 剧本时刻表：每条动作最终落在第几秒（游标算完之后的值）。
+       调 shots / 对时间轴时不用再手算——playwright 里直接读。 */
+    window.__acts = function () {
+      return (cfg.script || []).map(function (a, i) {
+        return { i: i, act: a.act, t: +a.t.toFixed(2), dur: a.dur, arg: a.text || a.app || a.window || a.to || a.page || '' };
+      });
+    };
     window.__debug = { types: TYPES, drags: DRAGS, events: EV, cam: CAM, mouse: MOUSE,
                        navs: NAVS, scrolls: SCROLLS, msgs: MSGS, sfx: SFX, orig: ORIG,
                        point: pointOf, state: stateAt, off: OFF, owner: OWNER, chats: CHATS,
                        menus: MENUEV, encs: ENCN, skins: SKIN, sss: SSEV, boots: BOOTEV,
                        tt: TTEV, dial: DIALEV, net: NETEV, balloons: BALEV,
+                       proc: PROC, amb: AMBEV, procAt: procAt,
+                       fs: FSEV, fs0: FS0, fsRec: fsRec, fsKids: fsKids,
+                       fsSize: fsSize, fsText: fsText, fsList: fsList,
                        ctx: CTXEV, refresh: REFEV,
                        mem: memText, moji: moji };
 

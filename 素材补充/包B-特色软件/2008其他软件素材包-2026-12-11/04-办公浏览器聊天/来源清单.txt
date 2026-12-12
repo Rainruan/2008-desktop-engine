@@ -1,0 +1,58 @@
+04-办公浏览器聊天 来源清单 (2026-12-11)
+格式: 文件 | 来源URL | 年份/原版或替代 | 尺寸
+说明: 全部公开图片curl下载,已逐张目视验证内容;无重画/AI图/截jadespart视频。图标多为PNG(维基SVG渲染已标注),未找到ico原文件者见缺失清单。
+
+01-Office2003/office2003-四件套界面.png | https://upload.wikimedia.org/wikipedia/en/5/54/Office2003_screenshot.PNG | 原版 Office 2003(2003) Word/Excel/Outlook/PowerPoint 四窗拼图 | 1920x1080
+01-Office2003/office2003-logo.png | https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Microsoft_Office_%282003-2007%29.svg/500px-Microsoft_Office_%282003-2007%29.svg.png | 2003-2007 Office logo,维基SVG渲染PNG(非ico原文件) | 500x175
+01-Office2003/word-doc图标.png | https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/.doc_icon_%282000-03%29.svg/250px-.doc_icon_%282000-03%29.svg.png | 2000-03 .doc文件图标,维基SVG渲染PNG(非ico原文件) | 250x247
+02-PhotoshopCS2-CS3/ps-cs3图标.png | https://upload.wikimedia.org/wikipedia/commons/b/b0/Adobe_Photoshop_CS3_icon.png | 原版 CS3(2007) Ps图标 | 256x256
+02-PhotoshopCS2-CS3/ps-cs2羽毛图标.png | https://commons.wikimedia.org/wiki/Special:FilePath/Feather_on_blue_tile.png | CS2(2005)羽毛图标 | 113x113
+02-PhotoshopCS2-CS3/ps-cs3图层面板.png | https://upload.wikimedia.org/wikipedia/en/5/50/Photoshop_CS3_Smart_Layers.png | CS3(2007)界面局部:图层面板,非全界面 | 227x207
+03-Flash8/flash8图标.png | https://commons.wikimedia.org/wiki/Special:FilePath/Macromedia_Flash_8_icon.png | 原版 Flash 8(2005)图标 | 1042x1042
+03-Flash8/flash8界面.png | https://upload.wikimedia.org/wikipedia/en/c/c0/MacromediaFlash8GUIScreenshot.png | Flash 8界面原版;截图宿主为Win11(维基标注),窗口边框非XP | 402x248
+04-Dreamweaver/dreamweaver8图标.png | https://commons.wikimedia.org/wiki/Special:FilePath/Adobe_Dreamweaver_v8.0_icon.png | 原版 Dreamweaver 8(2005)绿色d图标 | 128x128
+04-Dreamweaver/dreamweaver8启动页.jpg | https://cdn.softpile.com/65/07/73/392df.png | 原版 Dreamweaver 8 Start Page启动/欢迎页 | 690x415
+04-Dreamweaver/dreamweaver8界面-带标注.jpg | https://flylib.com/books/2/836/1/html/2/images/dreamweaver8tmm_0101.jpg | Dreamweaver 8(2005)界面,书中标注图(有英文引线标注) | 768x543
+04-Dreamweaver/dreamweaver-cs3图标-替代2007.png | https://commons.wikimedia.org/wiki/Special:FilePath/Adobe_Dreamweaver_CS3_icon.png | 替代:CS3(2007)Dw图标,非8代 | 256x256
+05-FrontPage/frontpage图标.png | https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Microsoft_Office_FrontPage_%282000%E2%80%9303%29.svg/500px-Microsoft_Office_FrontPage_%282000%E2%80%9303%29.svg.png | 2000-03 FrontPage图标,维基SVG渲染PNG | 500x501
+05-FrontPage/frontpage2003界面.png | https://upload.wikimedia.org/wikipedia/en/4/45/Microsoft-FrontPage-screenshot.png | 原版 FrontPage 2003界面 | 392x254
+06-IE6/ie6界面.png | https://upload.wikimedia.org/wikipedia/en/e/e8/Internet_Explorer_6.png | 原版 IE6 on XP界面 | 379x262
+06-IE6/ie图标.png | https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Internet_Explorer_4_and_5_logo.svg/500px-Internet_Explorer_4_and_5_logo.svg.png | 替代:IE4/5代e图标(维基SVG渲染),XP IE6桌面图标近似此形 | 500x515
+06-IE6/ie6-百度首页-复用收藏.png | https://cms.gzidc.com/Uploads/201404/5360541057ad1.png | 复用已有收藏 real-xp-screenshots/collection/05-ie-web-2008/03;IE6窗口+百度首页 | 554x348
+06-IE6/ie工具栏堆叠-替代IE7时代.jpg | https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgOm_VMHtBJ9CeQXoQPbi15jXFzQZI0ATNXD_clBx8DrTNN-6uSR55VAPgM61YserK_lM_SoFdQEPfpwMiiSekuRqZrmYYpXrCdFRdaCWI1UHRXlNLgRpW9xoxkzx5lgzEKxILmW8PXRSgx/s1600/ie-toolbar-620-1.jpg | 复用已有收藏 collection/08;替代:IE7时代(约2007)工具栏泛滥图,非IE6 | 620x412
+07-傲游Maxthon/maxthon2界面-带标注.gif | https://www.majorgeeks.com/index.php?ct=files&action=thumb&id=525 | Maxthon 2(2007-2010,2.5)界面缩略图带英文标注,仅250px | 250x200
+07-傲游Maxthon/maxthon2-pchome文章封面.gif | https://img-cms.pchome.net/article/1k1/5y/4a/oh6tqk-qr3.gif | 傲游2.0(2007,PChome文章封面图,非界面截图) | 104x85
+08-世界之窗/theworld界面.png | https://upload.wikimedia.org/wikipedia/zh/b/bd/TheWorld_UI.PNG | 世界之窗3.0RC(约2009,维基标注)界面,替代2.0 | 395x252
+09-腾讯TT/tencent-tt界面.png | https://upload.wikimedia.org/wikipedia/zh/6/6d/Tencent_Explorer.png | 腾讯TT(Tencent Traveler,约2006)界面+关于框 | 365x273
+10-MSN-Messenger/msn-messenger-logo.png | https://upload.wikimedia.org/wikipedia/en/e/ed/MSN_Messenger_logo.png | MSN Messenger logo(1999-2006) | 352x70
+10-MSN-Messenger/windows-live-messenger图标.png | https://upload.wikimedia.org/wikipedia/en/b/bf/Windows_Live_Messenger_icon.png | Windows Live Messenger(8.x,2006-08)双人图标 | 64x64
+10-MSN-Messenger/msn双人图标大图.png | https://commons.wikimedia.org/wiki/Special:FilePath/MSN_messenger_icon.png | MSN双人图标大图(黑底) | 251x252
+10-MSN-Messenger/wlm8.0主界面.png | https://upload.wikimedia.org/wikipedia/en/9/9b/Windows-Live-Messenger-80-236x300.png | 原版 Windows Live Messenger 8.0(2006)主界面/好友列表 | 236x300
+10-MSN-Messenger/wlm主界面-替代2009.png | https://upload.wikimedia.org/wikipedia/en/9/99/Windows_Live_Messenger_Screenshot.png | 替代:约2009版(14.x)主界面,非8.x | 228x436
+12-YY语音/yy登录-替代约2011后.jpg | https://kfwimg.kafan.cn/upload/62/e4/62e4f8ba9c382b8b1dc0b31ce050b8ec.jpg | 替代:约2011后YY登录界面(浣熊吉祥物,脚本之家水印),非2008原版 | 260x570
+12-YY语音/yy主面板-替代约2011后.jpg | https://kfwimg.kafan.cn/upload/96/4e/964e1f8bcfa8083a32adfd1cac4b0c18.jpg | 替代:约2011后YY主面板(水印),非2008原版 | 260x570
+12-YY语音/yy频道-替代约2011后.jpg | https://kfwimg.kafan.cn/upload/bd/7c/bd7c76d7282e7dc362456a7914d9ede4.jpg | 替代:约2011后YY频道界面(水印),非2008原版 | 500x367
+14-飞信/fetion-logo.gif | https://upload.wikimedia.org/wikipedia/zh/9/90/Logo_fetion.gif | 飞信早期logo | 122x60
+14-飞信/fetion-logo大图.jpg | https://static.cnbetacdn.com/article/2022/0730/9d61c3dc0c5a9f4.jpg | M-Fetion logo大图(cnBeta回顾文配图) | 700x407
+14-飞信/fetion2008主界面.jpg | https://static.cnbetacdn.com/article/2022/0730/75b9f3b2544ada4.jpg | 原版 飞信2008 PC主界面(cnBeta回顾文标注飞信2008) | 347x554
+14-飞信/fetion2008聊天窗.jpg | https://static.cnbetacdn.com/article/2022/0730/31860ee591216eb.jpg | 原版 飞信2008聊天窗口 | 509x571
+14-飞信/fetion2006主面板.jpg | http://hardware.mydrivers.com/pages/images/20060831181435_97365.jpg | 原版 飞信2006 Beta主面板(快科技2006-08-31) | 284x321
+14-飞信/fetion2006聊天窗.jpg | http://hardware.mydrivers.com/pages/images/20060831181500_54365.jpg | 原版 飞信2006聊天窗口(快科技2006-08-31) | 500x336
+14-飞信/fetion2006会话.jpg | http://hardware.mydrivers.com/pages/images/20060831181608_70528.jpg | 原版 飞信2006会话界面(快科技2006-08-31) | 500x337
+
+=== 没找到 / 缺失(明确列出) ===
+11-阿里旺旺: 全部缺失。未找到可下载的2007/2008主界面/登录/图标公开图(fx361 2007文章403,华军onlinedown 567,维基无图)。文件夹为空。
+13-UC(新浪UC): 全部缺失。未找到UC2008主面板/登录/图标公开图(华军567,jb51空页,搜索多为现代版/无关)。文件夹为空。
+01-Office2003: Word/Excel/PowerPoint单个48px ico原文件未找到;启动画面无(Office无splash)。
+02-Photoshop: CS2/CS3启动splash全图未找到;CS3全界面未找到,仅图层面板局部。
+03-Flash8: 启动/Start Page未找到;界面图宿主为Win11且仅402px。
+04-Dreamweaver: 无缺失大项(图标/启动页/界面齐)。
+05-FrontPage: 启动画面无;界面图仅392px。
+06-IE6: XP原版48px ico未找到,用IE4/5 e图标替代;无启动画面(IE无splash)。
+07-傲游Maxthon: 2007原版大图界面/主图标未找到,仅250px带标注缩略图+文章封面;维基现图为Maxthon7现代版已排除,现代logo已排除。
+08-世界之窗: 主图标/2.0界面未找到,仅3.0RC约2009界面替代。
+09-腾讯TT: 主图标/4.0(2008)大图未找到(驱动中国2008图源已失效返回PHP),仅约2006界面。
+10-MSN: 7.5/8.0登录画面未找到;主界面/图标齐。
+12-YY语音: 2008原版界面/图标未找到,仅约2011后替代图(带水印);YY LIVE现代logo已排除。
+14-飞信: 登录画面未找到;主界面/聊天/logo齐。
+复用已有收藏: 仅IE6两张(见上,已注明collection路径与原URL);其余类别在collection中无对应素材,2008-soft-icons包亦无本类图标。

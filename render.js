@@ -43,6 +43,9 @@ function arg(name, def) {
 }
 const EP = arg('ep', 'ep01');
 const PREVIEW = argv.includes('--preview');
+/* --remix：帧不动，只重做混音和编码。
+   改一句环境声、加一个音效，不该等 17 分钟重新逐帧截图。 */
+const REMIX = argv.includes('--remix');
 const FILM = arg('film', null);
 const OUT_DIR = path.resolve(__dirname, '成片');
 const CACHE_ROOT = path.resolve(__dirname, '帧缓存');
@@ -102,16 +105,47 @@ async function capture(ep, t0, t1, dir) {
 
   const f0 = Math.round(t0 * FPS), f1 = Math.round(t1 * FPS);
   const total = f1 - f0 + 1;
+  const fpath = f => path.join(dir, `f${String(f).padStart(6, '0')}.png`);
+
+  /* 断点续渲：从 f0 往后找【连续】已存在的帧，从第一个缺口接着截。
+     连不连续必须查——ffmpeg 从 -start_number f0 起连续读帧，
+     中间缺一张，后面全部错位，比从头渲还糟。
+     能这么干的前提是 renderAt(t) 真的是 t 的纯函数（手册 4.0 那条铁律），
+     跳过的帧不影响后面的帧，所以不必重跑前面的。 */
+  let start = f0;
+  while (start <= f1 && fs.existsSync(fpath(start))) start++;
+  const done = start - f0;
+  if (done > 0) {
+    console.log(done >= total
+      ? `  帧已齐（${total} 张），跳过截图`
+      : `  续渲：已有 ${done}/${total} 帧，从第 ${done + 1} 帧接着截`);
+  }
   const tStart = Date.now();
 
-  for (let f = f0; f <= f1; f++) {
+  /* 截图走 CDP 直连，并开 optimizeForSpeed。
+     page.screenshot() 用的是默认 PNG 压缩级别——一张 1024×768 要几百毫秒，
+     而这帧只是喂给 ffmpeg 的中间产物，压缩率高一点意义都没有。
+     optimizeForSpeed 让 zlib 走最快档：文件大些（约 800KB vs 300KB），但快好几倍。
+     这类"全屏 20 个图标 + 壁纸"的复杂帧，实测从 770ms 掉到 200ms 上下。 */
+  const cdp = await page.context().newCDPSession(page);
+  const shot = async (file) => {
+    /* 等两帧合成再截：renderAt 改完 DOM 到画到屏幕上之间有一小段，
+       直接截会拿到上一帧（打字、闪烁这类逐帧变化的场面会看出来） */
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const r = await cdp.send('Page.captureScreenshot', {
+      format: 'png', optimizeForSpeed: true, captureBeyondViewport: false
+    });
+    fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
+  };
+
+  for (let f = start; f <= f1; f++) {
     const t = f / FPS;
     await page.evaluate(x => window.renderAt(x), t);
-    await page.screenshot({ path: path.join(dir, `f${String(f).padStart(6, '0')}.png`) });
-    if ((f - f0) % 60 === 0) {
-      const el = (Date.now() - tStart) / 1000;
-      const per = el / (f - f0 + 1);
-      console.log(`  截图 ${f - f0 + 1}/${total}  ${(per * 1000).toFixed(0)}ms/帧  剩余约 ${Math.round(per * (total - (f - f0 + 1)))}s`);
+    await shot(fpath(f));
+    const n = f - start + 1, left = f1 - f + 1;
+    if (n % 60 === 0 || n === 1) {
+      const per = (Date.now() - tStart) / 1000 / n;
+      console.log(`  截图 ${f - f0 + 1}/${total}  ${(per * 1000).toFixed(0)}ms/帧  剩余约 ${Math.round(per * left)}s`);
     }
   }
   /* 镜头关键帧（含 move / ease）交给 ffmpeg 去逐帧求值，比传每帧的框更省、也不丢缓动 */
@@ -120,6 +154,19 @@ async function capture(ep, t0, t1, dir) {
   })));
   await browser.close();
   if (errs.length) { console.error('页面报错：', errs.slice(0, 5)); process.exit(1); }
+  return { camKeys };
+}
+
+/* 只要镜头关键帧，不截图（--remix 用）。开一次页面取完就关。 */
+async function camOnly(ep) {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  const page = await browser.newPage({ viewport: { width: DW, height: DH } });
+  await page.goto(pageURL(ep));
+  await page.waitForTimeout(900);
+  const camKeys = await page.evaluate(() => window.__debug.cam.map(c => ({
+    t: c.t, s: c.s, cx: c.cx, cy: c.cy, move: c.move, ease: c.ease
+  })));
+  await browser.close();
   return { camKeys };
 }
 
@@ -267,24 +314,53 @@ function buildAudio(ep, t0, t1, wavPath) {
   }
 
   const cache = {};
-  let placed = 0;
+  let placed = 0, looped = 0;
   table.forEach(e => {
-    if (e.t < t0 || e.t >= t1) return;
+    /* 一次性音效：只贴在 [t0, t1) 里；循环环境声例外——它要覆盖整个渲染区间，
+       哪怕这次只渲中间 8 秒，风扇也得从头响到尾。 */
+    if (!e.loop && (e.t < t0 || e.t >= t1)) return;
     const f = path.resolve(__dirname, '素材/声音', e.file);
     if (!fs.existsSync(f)) return;
     if (!cache[f]) cache[f] = readWav(f);
     const w = cache[f];
     if (!w) return;
-    const start = Math.round((e.t - t0) * sr);
     const ratio = w.rate / sr;
     const len = Math.floor(w.samples.length / ratio);
-    for (let i = 0; i < len && start + i < total; i++) {
-      const v = w.samples[Math.floor(i * ratio)] * e.gain;
-      const cur = buf.readInt16LE((start + i) * 2);
-      const sum = Math.max(-32768, Math.min(32767, cur + Math.round(v * 32767)));
-      buf.writeInt16LE(sum, (start + i) * 2);
+    if (len <= 0) return;
+
+    const putAt = (start, limit) => {
+      /* limit：这一次最多贴到第几个采样。环境声要精确停在 loopTo——
+         否则"贴一格 20 秒"会把声音铺过终点，片尾该静的地方静不下来。 */
+      const end = limit === undefined ? total : Math.min(total, limit);
+      for (let i = 0; i < len && start + i < end; i++) {
+        if (start + i < 0) continue;
+        /* 总电平：音效单独一条条听是对的，叠满一条轨就顶到 -0.6dB 了。
+           原片同段 max 是 -5.6dB，所以音效统一乘 0.55；环境底噪不吃这一档，
+           它有自己的 level（剧本里的 amb gain），免得调底噪顺带把音效也改了。 */
+        const v = w.samples[Math.floor(i * ratio)] * e.gain * (e.loop ? 1 : 0.55);
+        const cur = buf.readInt16LE((start + i) * 2);
+        const sum = Math.max(-32768, Math.min(32767, cur + Math.round(v * 32767)));
+        buf.writeInt16LE(sum, (start + i) * 2);
+      }
+    };
+
+    if (e.loop) {
+      /* 环境底层声：按采样长度一格一格铺到 loopTo。
+         风扇是噪声，拼接处听不出接缝；真要做有音调的东西得交叉淡化。 */
+      const from = Math.max(e.t, t0);
+      const to = Math.min(e.loopTo === undefined ? t1 : e.loopTo, t1);
+      if (from >= to) return;
+      const stop = Math.round((to - t0) * sr);
+      let at = Math.round((from - t0) * sr);
+      while (at < stop && at < total) {
+        putAt(at, stop);
+        at += len;
+      }
+      looped++;
+    } else {
+      putAt(Math.round((e.t - t0) * sr));
+      placed++;
     }
-    placed++;
   });
 
   const hdr = Buffer.alloc(44);
@@ -294,7 +370,7 @@ function buildAudio(ep, t0, t1, wavPath) {
   hdr.writeUInt16LE(2, 32); hdr.writeUInt16LE(16, 34);
   hdr.write('data', 36); hdr.writeUInt32LE(buf.length, 40);
   fs.writeFileSync(wavPath, Buffer.concat([hdr, buf]));
-  console.log(`  混音：${placed} 个音效 → ${path.basename(wavPath)}`);
+  console.log(`  混音：${placed} 个音效${looped ? ' + ' + looped + ' 条环境声' : ''} → ${path.basename(wavPath)}`);
 }
 
 /* ---------- 渲染一段 ---------- */
@@ -304,18 +380,63 @@ async function renderSegment(ep, t0, t1, opt) {
   const dir = opt.cacheDir || path.join(CACHE_ROOT, ep);
   const outName = opt.outName || `${ep}_${t0}-${t1}${preview ? '_preview' : ''}.mp4`;
   const outFile = path.join(OUT_DIR, outName);
+  /* 先写临时文件，编完了再改名。
+     以前直接写 outFile，中途 Ctrl-C 或 kill 掉 ffmpeg，
+     已经存在的成片会被 -y 先清空、再变成 48 字节的空壳。 */
+  const partFile = outFile.replace(/\.mp4$/, '.part.mp4');
 
   console.log(`\n渲染 ${ep}：${t0}s → ${t1}s（${FPS}fps，${Math.round((t1 - t0) * FPS)} 帧）`);
   console.log(`  ffmpeg: ${FFMPEG}`);
 
   console.log('[1/3] 逐帧截图（1024×768 原生栅格）');
-  const cap = await capture(ep, t0, t1, dir);
+  if (REMIX) {
+    const n = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /^f\d+\.png$/.test(f)).length : 0;
+    const need = Math.round((t1 - t0) * FPS) + 1;
+    if (n < need) throw new Error(`--remix 需要现成的帧：${dir} 里只有 ${n} 张，至少要 ${need} 张`);
+    console.log(`  跳过截图（--remix，复用 ${n} 张帧）`);
+  }
+  /* --remix 时先不取镜头表：走快路的话根本用不上，为它多开一次浏览器不值。
+     真要完整重编了，再在下面补。 */
+  const cap = REMIX ? null : await capture(ep, t0, t1, dir);
 
   console.log('[2/3] 混音（真实 XP 音效）');
   const wav = path.join(dir, 'audio.wav');
   buildAudio(ep, t0, t1, wav);
 
+  /* ---- --remix 的快路：画面已经是想要的那一版，就别再编一遍 ----
+   * 以前 --remix 只是"跳过截图"，视频流仍然从 6330 张 PNG 重新走一遍
+   * 4 倍超采样 × medium preset —— 改一个环境声要等 30 分钟，荒唐。
+   * 现在：成片在，就直接把新音轨封进去，视频流 -c:v copy 一帧不动。10 秒。
+   *
+   * 什么时候不能走快路（退回完整重编）：
+   *   · 成片不在（第一次渲 / 上次被写坏了）
+   *   · 成片和这次要的规格不是一回事（预览版 vs 正片版）
+   * 走快路时不校验镜头表——镜头表只影响画面，画面不改就不需要它。
+   */
+  if (REMIX && fs.existsSync(outFile)) {
+    const st = fs.statSync(outFile);
+    const fastOk = !preview;        /* 预览版要重走 2 倍超采样那条路，规格不同 */
+    if (fastOk) {
+      console.log('[3/3] 换音轨（视频流 -c:v copy，不重编码画面）');
+      run([
+        '-y', '-hide_banner', '-loglevel', 'warning',
+        '-i', outFile, '-i', wav,
+        '-map', '0:v:0', '-map', '1:a:0',
+        '-c:v', 'copy',
+        '-c:a', 'aac', '-b:a', '96k', '-ar', '44100',
+        '-shortest', '-movflags', '+faststart',
+        partFile
+      ], 'ffmpeg 换音轨');
+      fs.renameSync(partFile, outFile);
+      const mb2 = (fs.statSync(outFile).size / 1048576).toFixed(2);
+      console.log(`  段完成：${path.basename(outFile)}（${mb2} MB，画面原样，只换了声音）`);
+      return outFile;
+    }
+    console.log('  （预览版规格不同，走完整重编）');
+  }
+
   console.log('[3/3] 后期：镜头裁切放大 + 降质 + 编码');
+  const cam = cap || await camOnly(ep);
   const f0 = Math.round(t0 * FPS);
   /* 预览只用 2 倍超采样：反正上了降质层又是 600k 码率，看得清运镜就够了，
      一帧能省一半多时间。正片才用满 4 倍。 */
@@ -323,7 +444,7 @@ async function renderSegment(ep, t0, t1, opt) {
 
   const vf = [
     `scale=${DW * ss}:${DH * ss}:flags=bicubic`,
-    buildZoomFilter(cap.camKeys, t0, preview ? 1 : 2, ss),   /* 全景时返回 null，下面滤掉 */
+    buildZoomFilter(cam.camKeys, t0, preview ? 1 : 2, ss),   /* 全景时返回 null，下面滤掉 */
     `scale=${OW}:${OH}:flags=bicubic`,
     degradeFilter(!preview)
   ].filter(Boolean).join(',');
@@ -344,8 +465,10 @@ async function renderSegment(ep, t0, t1, opt) {
     '-c:a', 'aac', '-b:a', '96k', '-ar', '44100',
     '-shortest',
     '-movflags', '+faststart',
-    outFile
+    partFile
   ], 'ffmpeg 编码');
+
+  fs.renameSync(partFile, outFile);   /* 编完了才动成片 */
 
   const mb = (fs.statSync(outFile).size / 1048576).toFixed(2);
   console.log(`  段完成：${path.basename(outFile)}（${mb} MB）`);
@@ -361,14 +484,15 @@ function concatSegments(list, outFile) {
   fs.writeFileSync(txt,
     list.map(f => "file '" + f.replace(/\\/g, '/').replace(/'/g, "'\\''") + "'").join('\n') + '\n',
     'utf8');
-  /* 调裁切表达式时用：DEBUG_VF=1 node render.js ... 会把整条 -vf 落到 _vf.txt */
-  if (process.env.DEBUG_VF) fs.writeFileSync('_vf.txt', vf);
-
+  /* 调裁切表达式时用：DEBUG_VF=1 node render.js ... 会把整条 -vf 落到 _vf.txt
+     ——注意这行只属于 renderSegment，vf 在那里才存在，别复制到这儿来。 */
+  const partFile = outFile.replace(/\.mp4$/, '.part.mp4');
   run([
     '-y', '-hide_banner', '-loglevel', 'warning',
     '-f', 'concat', '-safe', '0', '-i', txt,
-    '-c', 'copy', '-movflags', '+faststart', outFile
+    '-c', 'copy', '-movflags', '+faststart', partFile
   ], 'ffmpeg 拼接');
+  fs.renameSync(partFile, outFile);
   const mb = (fs.statSync(outFile).size / 1048576).toFixed(2);
   console.log(`\n拼接完成：${path.basename(outFile)}（${mb} MB，${list.length} 段）`);
   return outFile;

@@ -1,0 +1,56 @@
+02-影音下载 素材来源清单（2026-12-11）
+格式：文件 | 来源URL/已有收藏路径 | 年份/原版或替代 | 尺寸
+说明：全部真实公开素材/已有收藏复制，无重画/AI图/截jadespart视频。替代=非2008原版年份，已标注。
+
+【ico验证结论（PIL解开放大目视）】
+- 坏的不要收：2008-soft/pps/pps-main.ico=绿色安装盒+橙下载箭头（安装包stub，非PPS主图标）；qianqian-5.0.1/4.6.9-main.ico=橙白安装盒（stub）；xunlei5/thunder5.7.11-main.ico=电脑+光盘安装图标（stub）；360safe-2007-main.ico=电脑安装图标（stub，非本类，仅记录）。DeepSeek指的"我的电脑图标"问题属实。
+- 好的已收：暴风 Storm.exe/126_2052.ico=蓝胶片；迅雷 Thunder5.exe/128-main.ico=蓝雨燕；千千 TTPlayer-5.0.1/128-main.ico=橙圈耳机。均为安装包内层真主图标，48x48。
+
+暴风影音/暴风影音-主图标Storm3.07-48x48.ico | 已有收藏 remotion-desktop-ep1/assets-original/2008-soft-icons/baofeng/Storm.exe/126_2052.ico（Storm3-3.07.12.20安装包内层） | 2007-2008原版 | 48x48
+暴风影音/暴风影音-主图标Storm3.07-48x48.png | 已有收藏 同上126_2052/48x48x32.png | 2007-2008原版 | 48x48
+暴风影音/暴风影音-皮肤预览经典蓝Storm3-390x282.png | 已有收藏 real-xp-screenshots/supplement-2008-missing/03-baofeng-skins/01-storm3-skin1-classic-blue-preview-390x282.png | Storm3时代皮肤预览位图 | 390x282
+暴风影音/暴风影音-皮肤预览银色Storm3-390x285.png | 已有收藏 real-xp-screenshots/supplement-2008-missing/03-baofeng-skins/02-storm3-skin2-silver-preview-390x285.png | Storm3时代皮肤预览位图 | 390x285
+（暴风深色界面图collection/04/03经核为较晚版本非Storm3，已剔除不收；Storm3蓝色玻璃运行界面仍未找到）
+
+PPS影音/（空） | 主图标：已有pps-main.ico为安装盒坏图标不收；主界面：驱动中国2009-01-08评测图 http://upload.qudong.com/uploads/allimg/090108/1415462.jpg 原图已失效（返回PHP源码）、Wayback无存档；维基PPS.tv首页截图疑2011年后已剔除 | 找不到可用原版 | -
+迅雷看看/迅雷看看-播放界面右键字幕菜单3.3替代2009-502x273.jpg | https://news.mydrivers.com/Img/20091229/01192438.jpg （快科技2009-12-29，XMP3.3.0.301） | 替代2009年末（2008桌面慎用，迅雷看看客户端当时尚新） | 502x273
+迅雷看看/迅雷看看-播放界面去黑边3.3替代2009-502x313.jpg | https://news.mydrivers.com/Img/20091229/01194683.jpg （同上） | 替代2009年末 | 502x313
+（迅雷看看主图标/2008主界面未找到；驱动中国2009-01主界面图原图失效无存档）
+
+RealPlayer/RealPlayer-Logo字标-194x55.png | https://upload.wikimedia.org/wikipedia/en/0/0c/Realplayer_computer_icon.png | RealPlayer10/11时代字标（非桌面主图标） | 194x55
+（RealPlayer运行界面/启动画面/真主图标未找到：维基RealPlayer.png已被RealPlayer22覆盖不收；2007评测站图片失效）
+
+WindowsMediaPlayer/（空） | WMP10/11界面与图标未找到可下载原图：BetaWiki图被Cloudflare挡、ZDNet图集失效、ImageShack2006图失效。WMP11为2006-10发布、XP SP2可用，橙色播放键图标 | 找不到 | -
+
+KMPlayer/KMPlayer-主界面2.9.3-789x788.jpg | https://freewaregenius.com/wp-content/uploads/2008/06/the-kmplayer-screenshot.jpg （2008-06评测，2.9.3.1428） | 2008原版 | 789x788
+KMPlayer/KMPlayer-旧版Logo-v3.2前-125x53.png | https://upload.wikimedia.org/wikipedia/commons/4/47/The_KMPlayer_logo_%28before_v3.2%29.png | v3.2(2012)前旧Logo，含2008时代 | 125x53
+（KMPlayer紫色播放键图标为现代版已剔除；48px真主图标未找到）
+
+射手影音/（空） | 射手播放器2009-05-01才创建（2008年末立项），2008桌面本不应出现；gHacks2009图实为功能对比表已剔除 | 找不到且年代不符，不建议上2008桌面 | -
+
+千千静听/千千静听-主图标5.0.1-48x48.ico | 已有收藏 remotion-desktop-ep1/assets-original/2008-soft-icons/qianqian/TTPlayer-5.0.1/128-main.ico | 2008原版(5.0.1) | 48x48
+千千静听/千千静听-主图标5.0.1-48x48.png | 已有收藏 同上128-main/48x48x32.png | 2008原版 | 48x48
+千千静听/千千静听-迷你播放器蓝-414x220.jpg | 已有收藏 real-xp-screenshots/collection/03-qianqian/01-qianqian-mini-player-blue-414x220.jpg | 年代皮肤截图 | 414x220
+千千静听/千千静听-磁带皮肤播放列表均衡器-602x384.jpg | 已有收藏 collection/03-qianqian/02-qianqian-cassette-skin-playlist-eq-602x384.jpg | 年代皮肤截图 | 602x384
+千千静听/千千静听-紫色皮肤均衡器歌词-632x487.png | 已有收藏 collection/03-qianqian/03-qianqian-purple-skin-eq-lyrics-632x487.png | 年代皮肤截图 | 632x487
+千千静听/千千静听-歌词均衡器界面-630x494.jpg | 已有收藏 collection/08-software-inside/04-qianqian-lyrics-eq-630x494.jpg | 年代皮肤截图 | 630x494
+千千静听/千千静听-Classic皮肤播放器位图-268x165.bmp | 已有收藏 2008-soft-icons/qianqian/skin/Classic/player_skin.bmp（5.0.1自带皮肤原位图，粉色透明底） | 2008原版皮肤素材 | 268x165
+
+迅雷5/迅雷5-主图标5.7.11-48x48.ico | 已有收藏 2008-soft-icons/xunlei/Thunder5.exe/128-main.ico | 2008原版(5.7.11) | 48x48
+迅雷5/迅雷5-主图标5.7.11-48x48.png | 已有收藏 同上128-main/48x48x8.png | 2008原版 | 48x48
+迅雷5/迅雷5-主界面5.9红色下载中-1017x695.jpg | 已有收藏 collection/04-xunlei-baofeng/01-xunlei5.9-red-downloading-1017x695.jpg（源https://jalena.bcsytv.com/uploads/2010/01/thunder1.jpg） | 迅雷5.9原版界面，截图约2009-2010替代标注 | 1017x695
+迅雷5/迅雷5-主窗口5.8-550x290.jpg | 已有收藏 supplement-2008-missing/02-real-screenshots/01-xunlei58-main-window-550x290.jpg | 迅雷5.8时代 | 550x290
+
+电驴eMule/eMule-吉祥物主图标-250x354.png | https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/EMule_mascot.svg/250px-EMule_mascot.svg.png | eMule经典吉祥物（矢量描摹，非ico原文件） | 250x354
+电驴eMule/eMule-主界面0.48a-836x616.png | https://commons.wikimedia.org/wiki/Special:FilePath/Emule_048a.png （2007-10-05上传，0.48a） | 2007原版界面 | 836x616
+电驴eMule/eMule-传输统计窗口0.48a-1024x682.png | https://upload.wikimedia.org/wikipedia/commons/4/4b/Emule-transfer-stats-window_048a.png | 0.48a时代 | 1024x682
+
+BitComet比特彗星/BitComet-Logo彗星-250x63.png | https://thumb.wikimedia.org/wikipedia/en/thumb/d/d5/BitComet_logo.svg/250px-BitComet_logo.svg.png | 经典彗星Logo（矢量版） | 250x63
+（BitComet运行界面未收：ITBear2008-08横评主界面图原图404、Wayback无存档；维基截图为1.40/Win10现代版不收；真主图标未找到）
+
+FlashGet快车/FlashGet-主界面1.9.1012-325x215.jpg | https://upload.wikimedia.org/wikipedia/en/5/5a/FlashGet_1.9.1012_under_Windows_%22Longhorn%22_Server.jpg | FlashGet1.9时代(2007-2008)界面，小图 | 325x215
+FlashGet快车/FlashGet-Logo-222x105.png | https://upload.wikimedia.org/wikipedia/en/6/60/Flashgetlogo.png | 经典Logo含红色下载图标 | 222x105
+
+【找不到明确清单】
+PPS主图标+主界面、迅雷看看主图标+2008主界面、RealPlayer主图标+运行/启动界面、WMP10/11全部、KMPlayer真主图标、射手影音全部（且2009才有）、BitComet主图标+运行界面、暴风Storm3运行界面、FlashGet 48px主图标。
+启动/登录画面：本类各软件均未找到同期启动画面（千千/暴风皮肤预览可代运行界面）。

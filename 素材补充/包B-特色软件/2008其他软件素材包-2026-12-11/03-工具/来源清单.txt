@@ -1,0 +1,57 @@
+2008桌面引擎 03-工具类 真实公开素材 来源清单 (2026-12-11)
+规则:真实公开图,不重画/AI图/不截jadespart;替代品逐项标注年份,勿称2008原版。格式: 文件 | 来源URL | 年份/原版或替代 | 尺寸
+
+搜狗拼音输入法/候选框-状态栏-皮肤预览-2008.jpg | http://pinyin.sogou.com/skins/uploadImage/20080908210356.jpeg | 原版2008(EXIF 2008-09-08;横/竖候选框+竖状态栏皮肤预览,非默认皮肤) | 718x390
+搜狗拼音输入法/图标-S标-替代现代图.png | https://pic.fxxz.com/up/2021-7/2021730155241573.png | 替代(2021年图,现代橙S标;2008桌面图标同为橙S但此图非当年原图,勿称原版) | 512x512
+极点五笔/设置界面-含状态条.png | https://image.yesky.com/uploadImages/2025/013/55/9S8EPJX477CB.png | 替代(2025年上传的极点设置截图,右上绿色五笔拼音状态条;界面为多年未变的老样式,非2008原图) | 584x292
+极点五笔/设置对话框-老样式.gif | https://p.qqan.com/up/2021-9/2021092416472328754.gif | 替代(2021年上传,极点输入法设置老式对话框) | 361x263
+极点五笔/图标-logo-替代.png | https://semsrc.51xiazai.cn/d/file/pcsoftware/shrf/2023-09-19/7712b6f01fc1239d50b8cb4467fd54a9.png | 替代(2023年上传的极点五笔红底logo宣传图,非ico原图) | 615x427
+WinRAR/主界面-中文版.jpg | https://twcomputer.wsxdn.com/software/UploadFiles_4648/201510/2015101518550868.jpg | 原版年代(图内文件日期2007年,中文WinRAR主窗口;承载页2015) | 400x300
+WinRAR/主界面-about-3.80.png | https://i.pinimg.com/originals/3a/3f/b5/3a3fb5e4f2826f7dbb5003b0e80d0b44.png | 原版2008(WinRAR 3.80,About框Copyright 1993-2008) | 766x527
+WinRAR/安装界面-3.80.png | https://i.servimg.com/u/f78/13/08/90/57/110.png | 原版2008(WinRAR 3.80安装界面,近似启动/安装画面) | 525x419
+WinRAR/图标-三本书皮带.png | https://nazarovskijokrug.gosuslugi.ru/netcat_files/userfiles/Ikonki/rar.png | 替代(经典三本书+皮带图标大图,样式与2008版一致,非当年ico文件) | 500x422
+Windows优化大师/主界面-V7.99替代.jpg | https://www.cr173.com//up/2012-2/201221165134007190.jpg | 替代(图内V7.99.12.130/XP SP3,约2010-2012;与2008年V7.x同系界面,非2008原图) | 800x572
+Windows优化大师/主界面-含启动图面板.jpg | https://kfwimg.kafan.cn/upload/3a/d9/3ad9c90eb29ef92d0c826d2c83872996.jpg | 替代(年份未核实;主窗口内嵌红黄立方体启动图面板,XP样式) | 400x287
+Windows优化大师/磁盘分析界面.png | https://img.topsucai.com/20250825/pqhujfiy5yt.png | 替代(2025年上传,V7系老界面磁盘空间分析页) | 800x572
+Windows优化大师/图标-红黄立方体.jpg | https://img.sucai123.com/uploadfile/2022/0513/20220513112726494.jpg | 替代(红黄立方体logo宣传图,左下Vista标志提示约2007后设计;非ico原图) | 550x275
+超级兔子/主界面-2002标准版替代.jpg | https://s.hougarden.com/article/46/dd/46dd4a7d3d03de2890630fedb350d883.jpg | 替代2002(超级兔子魔法设置2002标准版主界面,早于2005,年代感参考) | 800x741
+超级兔子/安装菜单-2002版替代.gif | https://www.shopmsdn.com/upload/detail/20230809212737.gif | 替代2002(2002标准版安装菜单/启动画面) | 642x482
+超级兔子/图标-兔子吉祥物替代.jpg | https://photo.sofun.tw/2010/09/super-rabbit.jpg | 替代(2010年图,超级兔子吉祥物头;非ico原图) | 300x382
+ACDSee/主界面-9中文版.jpg | https://pic.gwbook.cn/uploadfile/2021/0824/2021082417122932.jpg | 替代(ACDSee 9中文界面,2021年上传;9版为2006-2007年产品) | 799x524
+ACDSee/主界面-8版2005.png | https://www.ixbt.com/short/2k5_soft/acdsee8.png | 原版2005(ACDSee 8,图内日历2005年7-9月) | 450x300
+ACDSee/主界面-8版官方press图.jpg | https://files.acdsystems.com/english/presskit/screenshots/web/acdsee8-screenshot-1-web-EN.jpg | 原版年代(ACD Systems官方presskit ACDSee 8截图,图内2005年日历) | 524x435
+ACDSee/图标-logo-ACDSee7.png | https://images.seeklogo.com/logo-png/0/1/acdsee-7-logo-png_seeklogo-2564.png | 替代(ACDSee 7橙色眼睛logo,2004年版标识;非方形ico) | 600x600
+360安全卫士/主界面-V6.1beta-2009.jpg | https://p0.ssl.qhmsg.com/t0131a07fdae39dd720.jpg (出处 https://bbs.360.cn/thread-6871876-1-1.html) 复用已有收藏supplement-real-2026-12-11 | 替代2009(V6.1.0 Beta主窗口,离2008最近的真实版) | 780x590
+360安全卫士/右下角弹窗-XP桌面.jpg | http://www.pcdiy.com.tw/assets/images/768/b362614ae8ad98ce3b6e23a5a145491a.jpeg 复用已有收藏supplement-real-2026-12-11 | 替代(XP桌面+右下红色360日报弹窗+90天未扫描窗,最接近体检气泡形态;非气泡本身) | 768x480
+360安全卫士/主界面-V4.2beta-图内2008日期.jpg | https://www.downxia.com/uploadfiles/2011-02-13/20110213_001301_953.jpg 复用已有收藏supplement-real-2026-12-11 | 替代(V4.2 Beta,2011截图但图内上次体检2008-6-17;有downxia水印) | 600x427
+360安全卫士/主界面-V4.0.webp | https://image.woshipm.com/wp-files/2012/12/t01469f9679b6e676931.png 复用已有收藏supplement-real-2026-12-11 | 替代(360 4.0.0.3027界面,2012截图;WebP需转码) | 715x519
+360安全卫士/主界面-XP桌面-未体检.jpg | https://www.dnzp.com/uploads/allimg/240322/4yjt0eagmxo.jpg 复用已有收藏supplement-real-2026-12-11 | 替代(360 8.9/XP Bliss桌面,文案您的电脑还未进行过体检;有红色教程标注) | 640x473
+360安全卫士/主图标-3.6.3-2007.ico | 已有收藏 remotion-desktop-ep1/assets-original/2008-soft-icons/360 (源360safe-setup-20071007.exe FileVersion 3.6.3.1011解包,已解开验证32x32) | 原版2007(仅32x32 16色,原貌) | 32x32 ico含32x32
+360安全卫士/主图标-3.6.3-2007-32.png | 同上已有收藏,ico转PNG已验证 | 原版2007 | 32x32
+360安全卫士/绿盾图标-修复工具.ico | 已有收藏同上(修复工具.exe绿盾白十字,已解开验证含16/24/32/48) | 原版年代(2007安装包内组件) | 48x48 ico含16x16,24x24,32x32,48x48
+360安全卫士/绿盾图标-48.png | 同上已有收藏,ico转PNG已验证 | 原版年代 | 48x48
+瑞星杀毒/主界面-2008版.jpg | https://img0.baidu.com/it/u=3639979893,3004361538&fm=253 | 原版2008(瑞星杀毒软件2008主窗口,图内病毒库2007-09) | 424x317
+瑞星杀毒/主界面-2006版.png | https://www.lazyren.com/d/file/p/2024-05-11/5b7e3b4fd26c87bc74a0dfcbbbc8d92a.jpg | 原版2006(瑞星杀毒软件2006,图内当前日期2006-10-09;源站标jpg实际PNG已改名) | 600x444
+瑞星杀毒/图标-狮子盾牌logo.jpeg | http://www.gzyiyc.cn/uploads/2025-02-13/1739415346965.jpeg | 替代(狮子盾牌logo大图,样式与2008版一致;非ico原图) | 480x362
+卡巴斯基/主界面-KAV7.0英文.jpg | https://i.servimg.com/u/f42/12/32/47/41/kasper10.jpg | 原版年代(Kaspersky Anti-Virus 7.0英文主界面,2007年产品) | 703x587
+卡巴斯基/主界面-KIS2009-2008截图.jpg | https://www.securitycn.com/img/uploadimg/20080606/16290418.jpg | 原版2008(Kaspersky Internet Security 2009英文界面,2008-06-06上传;右下zol水印) | 500x403
+卡巴斯基/图标-K标替代.png | https://www.appsystem.fr/wp-content/uploads/2011/06/Kaspersky_icon-500x500.png | 替代(2011年图,红黑K标;2008版托盘/桌面图标同为K标但此图非当年原图) | 500x500
+NOD32/主界面-2.7中文控制中心-2006.jpg | https://image2.sina.com.cn/IT/s/s/2006-12-30/74fc54df1ebce28a15160e047fc0a00b.jpg | 原版2006(NOD32 v2中文控制中心,新浪2006-12-30教程图,有红框箭头标注) | 447x310
+NOD32/主界面-2.7控制中心IMON.jpg | https://support.eset.com/storage/ESET/Platform/Publishing/images/Authoring/ImageFiles/ESET/KB%20PTBR/SOLN760/nod32_cc3_s.jpg | 原版年代(NOD32 2.7 Control Center,图内病毒库2007-09-04;有红箭头标注) | 480x331
+NOD32/主界面-3.0-2007.jpg | http://www.pablogeo.com/wp-content/uploads/2007/11/nod32-3.jpg | 原版2007(ESET NOD32 Antivirus 3.0主界面,2007-11上传) | 550x404
+NOD32/扫描界面-3.0-2008.jpg | https://www.ghacks.net/wp-content/uploads/2008/12/nod32_antivirus.jpg | 原版2008(ESET NOD32 3.0按需扫描页,2008-12上传) | 737x539
+NOD32/图标-眼睛替代.jpg | https://yt3.googleusercontent.com/ytc/AOPolaTnwFaQ5DtoKxEprli7Rrdc4RXgJ4IBcXiF17fz=s900-c-k-c0x00ffffff-no-rj | 替代(蓝眼睛图标大图,v3/v4年代样式;非ico原图) | 900x900
+
+【找不到/未收,明确列出】
+搜狗拼音: 2008默认皮肤候选框/状态栏实拍未找到(只有2008皮肤预览图);2008设置界面未找到(搜到的均为现代扁平版,已剔除);启动画面无(输入法无启动画面);当年ico原文件未找到。
+极点五笔: 2008候选窗打字实拍未找到;当年ico原文件未找到;启动画面无。
+WinRAR: 启动画面无(本身无splash,以3.80安装界面+About代替);当年ico原文件未找到(收经典图标大图替代)。
+Windows优化大师: 2008年V7.x当时主界面原图未找到(收V7.99替代);独立启动画面原图未找到(收主窗口内嵌启动图面板);当年ico原文件未找到。
+超级兔子: 2008/2009版主界面未找到(fixhdd 2009年4.96网络版图下载失败Empty reply;其余搜索结果均为2002版或无关游戏图);收2002版替代;当年ico原文件未找到。
+ACDSee: 8/9版启动画面未找到(搜到的splash全是2018后现代版,已剔除);方形ico原文件未找到(收ACDSee7 logo)。
+360安全卫士: 真正的体检托盘气泡截图公开渠道不存在(前两轮已确认),收右下角日报弹窗等替代;启动画面未找到。
+瑞星杀毒: 小狮子启动画面/桌面宠物实拍未找到(搜到的为V16/V17现代版,已剔除);当年ico原文件未找到。
+卡巴斯基: 7.0中文主界面原图未直接下载成功(pcbeta 2007-08附件返回HTML防盗链;briian 2008中文图含激活码/授权信息,已剔除不用);收7.0英文+KIS2009英文2008截图;启动画面未找到;当年ico原文件未找到。
+NOD32: 启动画面未找到;当年ico原文件未找到(收眼睛图标大图替代)。
+
+【已剔除的候选】现代版搜狗设置/ACDSee splash/瑞星V17等现代图;含激活码的卡巴中文图;下载失败:搜狗qqan设置404、极点图标gif空回复、超级兔子fixhdd空回复、瑞星qudong返回PHP脚本、卡巴pcbeta返回HTML。
