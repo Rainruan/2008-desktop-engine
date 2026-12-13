@@ -5,9 +5,9 @@
  *   node render.js                          渲染 ep01 整集
  *   node render.js --ep ep02                渲染另一集（＝另一台机器／另一个角色）
  *   node render.js --from 10 --to 20        只渲染某一段（改一句台词只重渲这一段）
- *   node render.js --preview                快速预览（低帧率、低质量）
+ *   node render.js --preview                快速预览（降低后期质量，仍为 30fps）
  *   node render.js --no-keep                渲完把这一段截的帧删掉（验片用，别攒 7G）
- *   node render.js --remix                  帧不动，只重做混音和编码（10 秒出片）
+ *   node render.js --remix                  复用已有成片换音轨，或用缓存帧重新编码
  *   node render.js --film 分镜/f01.js        按分镜表逐段渲染再拼成一条成片
  *
  * 管线顺序（顺序不能换）：
@@ -17,7 +17,7 @@
  *      放大再裁是为了让裁切坐标有亚像素精度，否则推近时每帧取整会造成卡顿
  *   3. 降质层挂在放大【之后】——噪点/扫描线不随镜头放大，否则一眼假
  *
- * 帧序列缓存在 帧缓存/<集名>/，按帧号命名；重渲某段只覆盖那一段的文件。
+ * 帧序列缓存在 帧缓存/<集名>/<内容版本>/，按帧号命名。
  *
  * 多角色怎么来：一个角色 = 一集（自己的壁纸/图标/头像/时钟）。
  * 两集分别渲成两段，再拼成一条——引擎不需要在时间轴上换桌面。
@@ -26,6 +26,7 @@ const { chromium } = require('playwright');
 const { spawnSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 
 const FPS = 30;
 const DW = 1024, DH = 768;      /* 桌面逻辑栅格 */
@@ -51,13 +52,35 @@ const REMIX = argv.includes('--remix');
 /* --no-keep：渲完把这一段截下来的帧删掉。
    一集 428 秒 = 12860 张 png ≈ 7GB，出个样片就攒一份，攒几次就几十 G。
    平时验片用 --no-keep，定稿要留帧再跑一次（或干脆用 --remix 从成片换音轨）。
-   注意：它和 --remix 是反的——remix 靠现成的帧，no-keep 用完就删。 */
+   已有对应成片时，--remix 可直接复用视频流，不需要 PNG 帧。 */
 const KEEP = !argv.includes('--no-keep');
 const FILM = arg('film', null);
 const OUT_DIR = path.resolve(__dirname, '成片');
-const CACHE_ROOT = path.resolve(__dirname, '帧缓存');
+/* 帧缓存默认跟项目走；C 盘紧张时可指到别的盘：
+   EP_CACHE_ROOT=/d/聊天叙事帧缓存 node render.js ... */
+const CACHE_ROOT = process.env.EP_CACHE_ROOT
+  ? path.resolve(process.env.EP_CACHE_ROOT) : path.resolve(__dirname, '帧缓存');
 
 const pageURL = ep => 'file:///' + path.resolve(__dirname, 'index.html').replace(/\\/g, '/') + '?ep=' + ep;
+
+/* 内容变动后使用另一份缓存，保留旧目录供已有任务继续使用。 */
+function frameSignature() {
+  const hash = crypto.createHash('sha256');
+  hash.update(JSON.stringify({ FPS, DW, DH }));
+  function add(relative) {
+    const file = path.join(__dirname, relative);
+    if (fs.statSync(file).isDirectory()) {
+      fs.readdirSync(file).sort().forEach(name => add(path.join(relative, name)));
+      return;
+    }
+    const bytes = fs.readFileSync(file);
+    hash.update(relative.replace(/\\/g, '/') + '\0' + bytes.length + '\0');
+    hash.update(bytes);
+  }
+  ['index.html', 'engine', 'episodes', 'assets', 'render.js', 'package-lock.json'].forEach(add);
+  return hash.digest('hex').slice(0, 20);
+}
+const FRAME_SIGNATURE = frameSignature();
 
 /* ---------- ffmpeg ---------- */
 function findFfmpeg() {
@@ -215,26 +238,31 @@ function trackExpr(track, key, T) {
   const n = track.length;
   if (!n) return key === 's' ? '1' : '0';
   if (n === 1) return String(track[0][key]);
-  const seg = [];
+  /* 【2026-12-13 改成"平铺求和"，原来是嵌套 if】
+     旧写法把每个关键帧套一层 if(lt(T,..),值,if(...))，镜头表一多就套了 80 多层，
+     ffmpeg 的表达式解析直接报 "Missing ')' or too many args"——它撑不住深嵌套。
+     数学上等价：分段函数可以写成
+         v(T) = v0 + Σ (v[i+1] − v[i]) · E_i(T)
+     其中 E_i 是第 i 段的进度（缓动段 = ease(clip(…))，硬切段 = T≥b.t 的阶跃）。
+     因为这些段的跨度互不重叠，任何时刻最多只有一项在 0 和 1 之间，其余不是 0 就是 1，
+     求和结果与 lerpTrack() 逐帧取值的嵌套写法完全一致，但表达式是**平的**（深度 ~5）。 */
+  const terms = [];
+  terms.push(String(+(track[0][key]).toFixed(4)));
   for (let i = 0; i < n - 1; i++) {
     const a = track[i], b = track[i + 1];
     const dur = b.t - a.t;
-    /* 与引擎 lerpTrack() 严格一致：不写 move 就是【硬切】。
-       这一份是给 ffmpeg 的独立实现，引擎改了这边必须跟着改，
-       否则预览是硬切、成片还是缓动——两边看起来都"没错"，只有成片不对。 */
     let span = (a.move === undefined) ? 0 : a.move;
     if (span > dur) span = dur;
+    const d = +(b[key] - a[key]).toFixed(4);
+    if (!d) continue;                       /* 这一段这条轨没变，直接省一项 */
     if (span > 0) {
       const u = `clip((${T}-${+a.t.toFixed(6)})/${+span.toFixed(6)},0,1)`;
-      seg.push([b.t, `${+(a[key]).toFixed(4)}+(${+(b[key] - a[key]).toFixed(4)})*(${easeExpr(u, a.ease)})`]);
+      terms.push(`(${d})*(${easeExpr(u, a.ease)})`);
     } else {
-      /* 硬切：整个区间保持 a 的值不动，到 b.t 由后面那一段接手 */
-      seg.push([b.t, String(+(a[key]).toFixed(4))]);
+      terms.push(`(${d})*if(gte(${T},${+b.t.toFixed(6)}),1,0)`);
     }
   }
-  let out = String(+track[n - 1][key].toFixed(4));
-  for (let i = seg.length - 1; i >= 0; i--) out = `if(lt(${T},${+seg[i][0].toFixed(6)}),${seg[i][1]},${out})`;
-  return out;
+  return terms.length > 1 ? '(' + terms.join('+') + ')' : terms[0];
 }
 function buildZoomFilter(camKeys, t0, q, ss) {
   /* 全程全景（没写镜头，或者每一帧都是 s=1）就根本不变焦：
@@ -263,16 +291,22 @@ function buildZoomFilter(camKeys, t0, q, ss) {
  * 噪点用 noise 滤镜（时间上随机、空间上均匀），不随镜头缩放。
  */
 function degradeFilter(heavy) {
-  const n = heavy ? 14 : 9;
+  const n = heavy ? 8 : 6;
   return [
     /* 【去掉】rgbashift（红蓝各偏 1 像素）。
        它在白箭头、黑描边这种高对比的东西上会拉出一圈红蓝双边——用户看到的"鼠标拖影"就是它，
        文字边缘也跟着发彩。年代感靠下面的噪点/隔行/暗角已经够了，不差这一层。 */
-    'geq=lum=\'lum(X,Y)*if(mod(Y,2),0.93,1)\':cb=\'cb(X,Y)\':cr=\'cr(X,Y)\'',
+    /* 【2026-12-13 调色返工】用户原话："整个界面有点发黄、发暗、发昏"。
+       旧参数五层全在压画面：扫描线 0.93（每两行压 7%，整体 −3.5%）+ noise 14（±5.5%
+       亮度噪，黑电平抬起来就发昏）+ gblur 0.55（12px 宋体糊成一团）+ 饱和度 1.12
+       （绿草推成橄榄、白字推成米黄）+ vignette PI/5.5（四角重压）。
+       新参数只留"这台机器用了三年"的量：扫描线 0.975、噪点 8、糊 0.3、饱和度回 1.0、
+       亮度抬 0.03 补回被压掉的电平、暗角从 PI/5.5 放到 PI/7。 */
+    'geq=lum=\'lum(X,Y)*if(mod(Y,2),0.975,1)\':cb=\'cb(X,Y)\':cr=\'cr(X,Y)\'',
     `noise=alls=${n}:allf=t+u`,
-    'gblur=sigma=0.55',
-    'eq=contrast=1.06:saturation=1.12:brightness=0.01',
-    'vignette=PI/5.5'
+    'gblur=sigma=0.3',
+    'eq=contrast=1.03:saturation=1.0:brightness=0.03',
+    'vignette=PI/7'
   ].join(',');
 }
 
@@ -312,15 +346,31 @@ function buildAudio(ep, t0, t1, wavPath) {
     if (!fmt || !data || fmt.bits !== 16) return null;
     const n = Math.floor(data.length / 2 / fmt.ch);
     const out = new Float32Array(n);
+    let peak = 0;
     for (let i = 0; i < n; i++) {
       let s = 0;
       for (let c = 0; c < fmt.ch; c++) s += data.readInt16LE((i * fmt.ch + c) * 2);
       out[i] = s / fmt.ch / 32768;
+      if (Math.abs(out[i]) > peak) peak = Math.abs(out[i]);
     }
-    return { samples: out, rate: fmt.rate };
+    return { samples: out, rate: fmt.rate, peak: peak };
   }
 
   const cache = {};
+  /* 【2026-12-13】短音效的"前置静音"必须裁掉。
+     实测 素材/声音/键盘/mouse_l.wav 起振在第 43.9ms——素材是真实微动采样，
+     但前面带了 44ms 空场。一条 30fps 的片子，一帧 33ms，等于每次点击都晚 1.3 帧
+     才响，738 次要全部偏。用户说"不是那种真实鼠标点击的声音"，迟滞是主因之一。
+     统一裁：找第一个过 -34dB 的采样，往前留 2ms 给起振本身。 */
+  function trimLead(w) {
+    const n = Math.min(w.samples.length, Math.round(w.rate * 0.08));
+    let i = 0;
+    while (i < n && Math.abs(w.samples[i]) < 0.02) i++;
+    if (i <= 0 || i >= n) return w;
+    const cut = Math.max(0, i - Math.round(w.rate * 0.002));
+    if (cut < w.rate * 0.002) return w;
+    return { samples: w.samples.subarray(cut), rate: w.rate };
+  }
   let placed = 0, looped = 0;
   table.forEach(e => {
     /* 一次性音效：只贴在 [t0, t1) 里；循环环境声例外——它要覆盖整个渲染区间，
@@ -329,8 +379,10 @@ function buildAudio(ep, t0, t1, wavPath) {
     const f = path.resolve(__dirname, '素材/声音', e.file);
     if (!fs.existsSync(f)) return;
     if (!cache[f]) cache[f] = readWav(f);
-    const w = cache[f];
-    if (!w) return;
+    const w0 = cache[f];
+    if (!w0) return;
+    /* 一次性音效裁掉前置静音；环境循环声不能裁（会改变拼接周期） */
+    const w = e.loop ? w0 : (w0._trim || (w0._trim = trimLead(w0)));
     const ratio = w.rate / sr;
     const len = Math.floor(w.samples.length / ratio);
     if (len <= 0) return;
@@ -341,10 +393,16 @@ function buildAudio(ep, t0, t1, wavPath) {
       const end = limit === undefined ? total : Math.min(total, limit);
       for (let i = 0; i < len && start + i < end; i++) {
         if (start + i < 0) continue;
-        /* 总电平：音效单独一条条听是对的，叠满一条轨就顶到 -0.6dB 了。
-           原片同段 max 是 -5.6dB，所以音效统一乘 0.55；环境底噪不吃这一档，
-           它有自己的 level（剧本里的 amb gain），免得调底噪顺带把音效也改了。 */
-        const v = w.samples[Math.floor(i * ratio)] * e.gain * (e.loop ? 1 : 0.55);
+        /* 【2026-12-13 音效电平返工】"有的都听不出来有声音"。
+           根因不是 gain 写小了，是素材本身电平差 23dB：
+             键盘/点击/QQ 峰值 -0.7dB，XP Ding -11.7、Balloon -18.2、Ringin -22.8、
+             最小化/还原 -24.4。旧代码一律乘 0.55，于是系统音落到 -25dB 以下，
+             压在 -32dB 的风扇底噪里，等于没响。
+           改法：一次性音效先按自己的峰值归一到 target（0.89 ≈ -1dB），
+           再乘剧本 gain × 统一 master；环境声不归一——它是底噪，有自己的 level。
+           归一化上限 16 倍，避免把纯噪声素材的嘶声一起抬起来。 */
+        const norm = e.loop ? 1 : Math.min(16, 0.89 / (w.peak || 1));
+        const v = w.samples[Math.floor(i * ratio)] * norm * e.gain * (e.loop ? 1 : 0.55);
         const cur = buf.readInt16LE((start + i) * 2);
         const sum = Math.max(-32768, Math.min(32767, cur + Math.round(v * 32767)));
         buf.writeInt16LE(sum, (start + i) * 2);
@@ -404,8 +462,9 @@ function pruneFrames(dir, t0, t1) {
 /* ---------- 渲染一段 ---------- */
 async function renderSegment(ep, t0, t1, opt) {
   opt = opt || {};
+  const segmentStart = Date.now();
   const preview = opt.preview === undefined ? PREVIEW : opt.preview;
-  const dir = opt.cacheDir || path.join(CACHE_ROOT, ep);
+  const dir = path.join(opt.cacheDir || path.join(CACHE_ROOT, ep), FRAME_SIGNATURE);
   const outName = opt.outName || `${ep}_${t0}-${t1}${preview ? '_preview' : ''}.mp4`;
   const outFile = path.join(OUT_DIR, outName);
   /* 先写临时文件，编完了再改名。
@@ -415,65 +474,81 @@ async function renderSegment(ep, t0, t1, opt) {
 
   console.log(`\n渲染 ${ep}：${t0}s → ${t1}s（${FPS}fps，${Math.round((t1 - t0) * FPS)} 帧）`);
   console.log(`  ffmpeg: ${FFMPEG}`);
+  console.log(`  帧缓存版本: ${FRAME_SIGNATURE}`);
 
+  const fastRemix = REMIX && fs.existsSync(outFile) && fs.statSync(outFile).size > 0;
   console.log('[1/3] 逐帧截图（1024×768 原生栅格）');
-  if (REMIX) {
-    const n = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /^f\d+\.png$/.test(f)).length : 0;
-    const need = Math.round((t1 - t0) * FPS) + 1;
-    if (n < need) throw new Error(`--remix 需要现成的帧：${dir} 里只有 ${n} 张，至少要 ${need} 张`);
-    console.log(`  跳过截图（--remix，复用 ${n} 张帧）`);
+  if (REMIX && !fastRemix) {
+    for (let frame = Math.round(t0 * FPS); frame <= Math.round(t1 * FPS); frame++) {
+      const file = path.join(dir, 'f' + String(frame).padStart(6, '0') + '.png');
+      if (!fs.existsSync(file)) throw new Error(`--remix 缺少对应成片及缓存帧：${file}`);
+    }
+    console.log('  跳过截图（--remix，所需帧已齐）');
+  } else if (fastRemix) {
+    console.log('  跳过截图（--remix，复用对应成片的视频流）');
   }
   /* --remix 时先不取镜头表：走快路的话根本用不上，为它多开一次浏览器不值。
      真要完整重编了，再在下面补。 */
   const cap = REMIX ? null : await capture(ep, t0, t1, dir);
+  const capturedAt = Date.now();
 
   console.log('[2/3] 混音（真实 XP 音效）');
+  fs.mkdirSync(dir, { recursive: true });
   const wav = path.join(dir, 'audio.wav');
   buildAudio(ep, t0, t1, wav);
+  const mixedAt = Date.now();
 
   /* ---- --remix 的快路：画面已经是想要的那一版，就别再编一遍 ----
    * 以前 --remix 只是"跳过截图"，视频流仍然从 6330 张 PNG 重新走一遍
    * 4 倍超采样 × medium preset —— 改一个环境声要等 30 分钟，荒唐。
-   * 现在：成片在，就直接把新音轨封进去，视频流 -c:v copy 一帧不动。10 秒。
-   *
-   * 什么时候不能走快路（退回完整重编）：
-   *   · 成片不在（第一次渲 / 上次被写坏了）
-   *   · 成片和这次要的规格不是一回事（预览版 vs 正片版）
-   * 走快路时不校验镜头表——镜头表只影响画面，画面不改就不需要它。
+   * 同一输出文件存在时，直接封装新音轨。预览与正片使用各自的输出文件名。
+   * --remix 明确复用已有画面；修改画面后应正常渲染。
    */
-  if (REMIX && fs.existsSync(outFile)) {
-    const st = fs.statSync(outFile);
-    const fastOk = !preview;        /* 预览版要重走 2 倍超采样那条路，规格不同 */
-    if (fastOk) {
-      console.log('[3/3] 换音轨（视频流 -c:v copy，不重编码画面）');
-      run([
-        '-y', '-hide_banner', '-loglevel', 'warning',
-        '-i', outFile, '-i', wav,
-        '-map', '0:v:0', '-map', '1:a:0',
-        '-c:v', 'copy',
-        '-c:a', 'aac', '-b:a', '96k', '-ar', '44100',
-        '-shortest', '-movflags', '+faststart',
-        partFile
-      ], 'ffmpeg 换音轨');
-      fs.renameSync(partFile, outFile);
-      const mb2 = (fs.statSync(outFile).size / 1048576).toFixed(2);
-      console.log(`  段完成：${path.basename(outFile)}（${mb2} MB，画面原样，只换了声音）`);
-      return outFile;
-    }
-    console.log('  （预览版规格不同，走完整重编）');
+  if (fastRemix) {
+    console.log('[3/3] 换音轨（视频流 -c:v copy，不重编码画面）');
+    run([
+      '-y', '-hide_banner', '-loglevel', 'warning',
+      '-i', outFile, '-i', wav,
+      '-map', '0:v:0', '-map', '1:a:0',
+      '-c:v', 'copy',
+      '-c:a', 'aac', '-b:a', '96k', '-ar', '44100',
+      '-shortest', '-movflags', '+faststart',
+      partFile
+    ], 'ffmpeg 换音轨');
+    fs.renameSync(partFile, outFile);
+    const mb2 = (fs.statSync(outFile).size / 1048576).toFixed(2);
+    console.log(`  段完成：${path.basename(outFile)}（${mb2} MB，画面原样，只换了声音）`);
+    console.log(`  耗时：混音 ${((mixedAt - capturedAt) / 1000).toFixed(1)}s，` +
+      `封装 ${((Date.now() - mixedAt) / 1000).toFixed(1)}s，` +
+      `合计 ${((Date.now() - segmentStart) / 1000).toFixed(1)}s`);
+    if (!KEEP) pruneFrames(dir, t0, t1);
+    return outFile;
   }
 
   console.log('[3/3] 后期：镜头裁切放大 + 降质 + 编码');
   const cam = cap || await camOnly(ep);
   const f0 = Math.round(t0 * FPS);
-  /* 预览只用 2 倍超采样：反正上了降质层又是 600k 码率，看得清运镜就够了，
-     一帧能省一半多时间。正片才用满 4 倍。 */
-  const ss = preview ? 2 : SS;
+  /* 超采样倍数只跟「有没有推近」有关，以前是一刀切给 4 倍。
+     全程全景时（ep01 就是这样：cam 只有 2 个关键帧，s=1，cx/cy 不动），
+     1024×768 → 1440×1080 只是一次 1.406 倍放大——而原片那 1440×1080
+     本来就是 1024×768 的桌面放大 1.40625 倍得来的，走一次 bicubic 就是同一条路。
+     先放大到 4096×3072 再缩回来，等于放大 4 倍又缩 2.84 倍，中间那两趟全是白做。
+     实测同一批帧：SS=4 是 116ms/帧，SS=1 是 38ms/帧。
+     真有推近（s>1）时取景框要按放大后的坐标系算，那时才必须 SS。 */
+  const needSS = cam.camKeys.some(k => k.s !== undefined && +k.s !== 1);
+  const ss = needSS ? (preview ? 2 : SS) : 1;
 
+  /* zoompan 出画档位：1 = 直接出 1440×1080，2 = 先出 2880×2160 再缩。
+     以前正片用 2，理由是「zoompan 内部双线性，直接缩到 1440 会出摩尔纹」。
+     实测 q=2 是 198ms/帧、q=1 是 47ms/帧，并排比到像素级也看不出摩尔纹：
+     取景框 →2880 是放大 1.4 倍，2880→1440 再缩 0.5 倍，净倍率仍是缩小，
+     多这一趟只是把画面先糊一遍再缩一遍。要锐度应该加 SS，不是加这一跳。 */
+  const q = 1;
+  const zoom = buildZoomFilter(cam.camKeys, t0, q, ss);   /* 全景时返回 null */
   const vf = [
-    `scale=${DW * ss}:${DH * ss}:flags=bicubic`,
-    buildZoomFilter(cam.camKeys, t0, preview ? 1 : 2, ss),   /* 全景时返回 null，下面滤掉 */
-    `scale=${OW}:${OH}:flags=bicubic`,
+    ss > 1 ? `scale=${DW * ss}:${DH * ss}:flags=bicubic` : null,
+    zoom,
+    (zoom && q === 1) ? null : `scale=${OW}:${OH}:flags=bicubic`,   /* q=1 时已是成片尺寸，不必再缩 */
     degradeFilter(!preview)
   ].filter(Boolean).join(',');
 
@@ -486,10 +561,20 @@ async function renderSegment(ep, t0, t1, opt) {
     '-i', path.join(dir, 'f%06d.png'),
     '-i', wav,
     '-vf', vf,
+    /* 【2026-12-13 码率返工】用户反馈"网页上的字看不清、糊成一片"。
+       实测原因不在缩放：1440 里 12px 宋体是 17px，笔画宽度 1~2 像素，
+       再叠上 noise 8 的颗粒（每帧每像素都在变），x264 把预算全花在颗粒上，
+       文字只剩横向拖影。同一批帧只换编码参数对比（176–184s，滚动+文字最费的段）：
+         crf21 / 1400k  → 文字糊成一片（整片 26MB，409kb/s）
+         crf20 / 3500k  → 静态段好了，滚动段还是拖影（整片 88MB，1.6Mb/s）
+         crf20 / 6000k  → 干净（该段 4.4Mb/s）
+       关键是 maxrate 卡住的时候正好是"整页在滚"的那几秒：一屏小字全在动，
+       颗粒也必须重编，2 秒的 bufsize 借不到钱，只能把细节丢掉。
+       所以 maxrate 放到 6000k、bufsize 放到 4 倍，让它该花就花。 */
     '-c:v', 'libx264', '-preset', preview ? 'veryfast' : 'medium',
-    '-crf', preview ? '30' : '21',
+    '-crf', preview ? '30' : '20',
     '-pix_fmt', 'yuv420p',
-    '-maxrate', preview ? '600k' : '1400k', '-bufsize', '2800k',
+    '-maxrate', preview ? '600k' : '6000k', '-bufsize', preview ? '2800k' : '24000k',
     '-c:a', 'aac', '-b:a', '96k', '-ar', '44100',
     '-shortest',
     '-movflags', '+faststart',
@@ -500,6 +585,10 @@ async function renderSegment(ep, t0, t1, opt) {
 
   const mb = (fs.statSync(outFile).size / 1048576).toFixed(2);
   console.log(`  段完成：${path.basename(outFile)}（${mb} MB）`);
+  console.log(`  耗时：截图阶段 ${((capturedAt - segmentStart) / 1000).toFixed(1)}s，` +
+    `混音 ${((mixedAt - capturedAt) / 1000).toFixed(1)}s，` +
+    `后期编码 ${((Date.now() - mixedAt) / 1000).toFixed(1)}s，` +
+    `合计 ${((Date.now() - segmentStart) / 1000).toFixed(1)}s`);
   /* 成片已经落在 成片/ 了，帧留着只剩占地方 */
   if (!KEEP) pruneFrames(dir, t0, t1);
   return outFile;

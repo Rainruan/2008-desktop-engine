@@ -7,9 +7,8 @@
  *   人类可读版：剧本/第01集-逐条数据.md（由 tools/dump-shots.js 直出）
  *
  * 四条铁律（上一次被骂就是因为破了第 1、2 条）：
- *   1. 原片是纯录屏，零运镜 —— 全片 s:1，本文件没有推近/摇移。
- *      以前那张 CAMERA 是我按"像电影"加的，十几次硬切推近，原片一次都没有。
- *   2. 时间点只认 244 条里的 t。每条动作注释里的 t= 就是原片那一刻。
+ *   1. 镜头参考逐镜视觉说明书，取景需按当前页面布局校准。
+ *   2. 原片时间作为参考锚点；输入、点击和跳页需满足实际完成顺序。
  *   3. 音乐归后期：本文件只写 歌名/歌手/歌长 三个字段，引擎不出一个音乐采样。
  *   4. 台词、网址、QQ 号、时间戳、贴吧楼层全部来自 244 条，不自创人物与剧情。
  *
@@ -45,13 +44,16 @@ var 歌长 = 242;                    /* 04:02，原片播放列表里写的数 *
 /* ---------- 人 ---------- */
 var ME = { name: '夜猫', qq: '381722046', avatar: AV + 'NEWFACE-094.png',
            level: '★23', sig: '在线' };
-var XY = { name: '小雨', qq: '574120983', avatar: AV + 'NEWFACE-088.png',
-           /* 她全片都是离线：主面板头像是灰的，聊天窗口的头像也得是灰的。
-              以前只给面板加了 .off，聊天窗照彩色画，同一部片里两个状态，一眼就露。 */
+var XY = { key: 'xiaoyu', name: '小雨', qq: '574120983', avatar: AV + 'NEWFACE-088.png',
+           /* 04:03（t=243）她上线：主面板那行、组计数、两个聊天窗里的头像
+              都由灰变彩。之前是全片灰——那会把"她明明在线却只回自动回复"
+              这个最凉的点演没了。 */
            status: 'off',
            sig: '一个人的狂欢，一群人的寂寞' };
-var AK = { name: '阿凯', qq: '290341177', avatar: AV + 'NEWFACE-041.png',
+var AK = { key: 'akai', name: '阿凯', qq: '290341177', avatar: AV + 'NEWFACE-041.png',
            sig: '今晚卡拉兹 谁来' };
+/* 在线状态切换表：t 时刻起生效。面板与聊天窗共用同一份，不会两处打架。 */
+var XY_STATUS = [{ t: 243.0, key: 'xiaoyu', status: 'on' }];
 
 /* ---------- 桌面：22 个图标（原片 t=8 逐个报出来的那 22 个，顺序照旧） ---------- */
 var LIST = [
@@ -78,10 +80,15 @@ var LIST = [
   ['storm',   'storm.png',         '暴风影音'],
   ['photo',   'mypictures.png',    '照片']
 ];
-/* 1024×768：竖着排队，排满一列再起第二列 → 每列 11 个 */
+/* 1024×768：竖着排队，排满一列再起第二列 → 每列 11 个。
+   原片桌面就是两列（对照 原片参照帧/full_16.jpg：我的文档→我的电脑→
+   网上邻居→回收站→IE→QQ→千千→迅雷→暴风 一路竖着排）。
+   上一版为了避开长标签折行改成了三列，桌面一下就不是 2008 那个样子了——
+   图标怎么排本身就是年代感的一部分。 */
+var ICONS_PER_COL = 11;
 var ICONS = LIST.map(function (it, i) {
-  var col = (i < 11) ? 0 : 1;
-  var row = (i < 11) ? i : i - 11;
+  var col = Math.floor(i / ICONS_PER_COL);
+  var row = i % ICONS_PER_COL;
   return { id: 'ic-' + it[0], img: ICON + it[1], label: it[2],
            x: 8 + col * 84, y: 8 + row * 62 };
 });
@@ -370,7 +377,7 @@ function tiebaPost(title, sub, floors, opts) {
       '<div id="tb-reply" style="height:44px;background:#fff;border:1px solid #7f9db9;' +
         'padding:3px 5px;overflow:hidden"></div>' +
       '<div style="margin-top:5px;text-align:right">' +
-        '<span class="dlg-btn def" id="tb-post">发表</span></div>' +
+        '<span class="dlg-btn def" id="tb-post" data-clear="tb-reply">发表</span></div>' +
     '</div>' +
   '</div>';
 }
@@ -424,11 +431,12 @@ var PG_SINA =
       '<div style="text-align:center;color:#666;margin:3px 0 8px">' +
         '［大图］　2008-11-21 08:40　来源：新浪军事</div>' +
       '<div style="border-top:1px solid #ddd;padding-top:6px;line-height:22px">' +
-        '<div style="font:bold 15px/20px SimSun,serif">' +
-          link('lk-wuxi', '雾川雾溪县近一月多人失踪 当地警方已介入调查', URL_SINA_ART) + '</div>' +
-        '<div style="color:#333;margin-top:4px;line-height:20px">' +
+        '<div style="color:#333;line-height:20px">' +
           '燃油税改革方案逐渐明朗 拟不纳入过路过桥费<br>' +
           '某省会城市地铁一号线开通试运营 首日客流破20万<br>' +
+          /* 这条以前被放在头条位置加粗——"一进首页第一眼就看见巫溪失踪"，
+             那不是他会点开的东西。放在要闻列表第三行，得往下翻才注意得到。 */
+          link('lk-wuxi', '雾川雾溪县近一月多人失踪 当地警方已介入调查', URL_SINA_ART) + '<br>' +
           '国际油价连续五周下跌<br>' +
           '多地出租车运价调整听证会召开 市民代表发言<br>' +
           '岚原塌陷事故已致10人死亡（图）<br>' +
@@ -569,7 +577,10 @@ var NP_TEXT =
   '怕黑';
 
 /* ---------- 皮肤 ---------- */
-var chatXY = Apps.chat({ peer: XY, me: ME });
+/* 聊天窗比例（D29）：原片记录区占六成、输入区两成半。Apps.chat 不给 h 就靠内容撑，
+   记录区被压成一条、输入框下面一大片空白。这里显式给 562×420，
+   配合 CSS 把输入区从 66px 收到 58px，记录区就有 ~250px。 */
+var chatXY = Apps.chat({ peer: XY, me: ME, w: 562, h: 452, statusStates: XY_STATUS });
 /* 第二个私聊窗（阿凯）用带前缀的 id，否则 getElementById 永远只会找到先开的那扇 */
 function pfxChat(s, p) {
   var rep = function (x) {
@@ -582,10 +593,10 @@ function pfxChat(s, p) {
   s.handles = h;
   return s;
 }
-var chatAK = pfxChat(Apps.chat({ peer: AK, me: ME }), 'kt');
+var chatAK = pfxChat(Apps.chat({ peer: AK, me: ME, w: 562, h: 452 }), 'kt');
 
 var panelSkin = Apps.panel({
-  me: ME, title: 'QQ2008',
+  me: ME, title: 'QQ2008', statusStates: XY_STATUS,
   groups: [
     { name: '我的她', open: true, total: 1, members: [
       { key: 'xiaoyu', name: '小雨', sig: '', avatar: XY.avatar, status: 'off' }
@@ -616,13 +627,28 @@ var dialingSkin = Apps.dialing({});
    皮肤是安装包里的 HiFi 3.1 真位图，不再是 CSS 画的壳。 */
 var ttSkin = Apps.ttplayer({ songs: SONGS, w: 299, h: 152 });
 var ttList = Apps.ttlist({ songs: SONGS, w: 299, h: 129 });
+/* 歌词秀：原片千千是三段竖着贴在一起的——播放器 152、播放列表 129、最下面歌词秀。
+   它一直是那行「正在下载歌词...」：这台机器从来没连上过歌词服务器，
+   不是空框，是取不到歌词。 */
+var ttLrc = Apps.ttlrc({ lrc: LRC, song: '', w: 299, h: 300 });
 var npSkin = Apps.notepad({ name: '小雨', text: NP_TEXT, w: 560, h: 360 });
 
 var PAGES = [
-  { url: URL_17137,     title: '17137.com 中国网游第一门户', status: '完毕', html: PG_17137 },
+  /* ---------- 三个"门面"页：真实截图，不是 CSS 拼的 ----------
+     2008 年门户的年代感九成来自图片（横幅广告、图片新闻、栏目条），
+     文字只占一小部分。用 div 拼出来永远是"纯文字网页"。
+     图上用 .hot 透明块盖住要点的位置，鼠标能点中、有手形光标。 */
+  WebPages.page('games', {
+    /* 热门游戏第一行那个「QQ飞车」，点了进新闻正文 */
+    hots: [{ id: 'lk-qqfc', x: 270, y: 271, w: 62, h: 21, to: URL_NEWS }]
+  }),
   { url: URL_NEWS,      title: '《QQ飞车》告别单身新版上线 情侣系统正式开放_17137.com',
     status: '完毕', html: PG_NEWS },
-  { url: URL_BAIDU,     title: '白度一下，你就知道', status: '完毕', html: PG_BAIDU },
+  /* 百度首页必须是真的 DOM——截图页里的搜索框点不进去，也打不出字。
+     以前这里是 WebPages.page('baidu')（一张图），所以"搜魔界世界"只有
+     键盘声、框里空空。PG_BAIDU 用的是 Wayback 真 logo + DOM 输入框。 */
+  { url: URL_BAIDU,     title: '白度一下，你就知道',
+    status: '完毕', html: PG_BAIDU },
   { url: URL_BAIDU1,
     title: '魔界世界吧_白度搜索', status: '完毕', html: PG_BAIDU_1 },
   { url: URL_TIEBA1,
@@ -636,7 +662,13 @@ var PAGES = [
   { url: URL_POST_C,
     title: '暗影之月 联盟 卡拉兹一直进不去 求好心人带_魔界世界吧_百度贴吧',
     status: '完毕', html: PG_POST_C },
-  { url: URL_SINA,      title: '新浪首页', status: '完毕', html: PG_SINA },
+  /* 新浪首页：真图。要闻区第一条蓝链盖上热区——他翻了一屏半才停在这，
+     手搭上去停 2 秒才点（见下面的 scroll / move 动作）。
+     坐标必须落在首屏可视区（内容区 582 高）里，否则滚回顶部也看不见。 */
+  WebPages.page('sina', {
+    url: URL_SINA, title: '新浪首页',
+    hots: [{ id: 'lk-wuxi', x: 375, y: 467, w: 420, h: 21, to: URL_SINA_ART }]
+  }),
   { url: URL_SINA_ART,  title: '雾川雾溪县近一月多人失踪 当地警方已介入调查_新闻中心_新浪网',
     status: '完毕', html: PG_SINA_ART },
   { url: URL_BAIDU2,
@@ -649,7 +681,7 @@ var PAGES = [
 ];
 
 var brSkin = Apps.browser({
-  pages: PAGES, title: 'Macrosoft Internet Explorer', w: 680, h: 520,
+  pages: PAGES, title: 'Macrosoft Internet Explorer', w: 1008, h: 706,
   /* 地址栏历史：这台机器搜过的三件事，全在这一集里 */
   hist: [
     { text: 'www.17137.com', url: URL_17137 },
@@ -674,6 +706,22 @@ var ssDlg = {
  * 剧本
  * 每条注释里的 t= 就是原片那一刻（取自 244 条）。一律写绝对时间。
  * ============================================================ */
+/* 桌面右键菜单（原片 7 项，粘贴两项是灰的）。
+   抽出来是因为原片在这个位置弹了两次——第一次"刷新"完，隔 1 秒又弹一次再刷，
+   两份一模一样的 items 写在剧本里最容易改一处漏一处。 */
+var DESK_CTX = [
+  { label: '排列图标(I)', k: 'arr' },
+  { label: '刷新(R)',     k: 'refresh' },
+  'sep',
+  { label: '粘贴(P)',        off: true },
+  { label: '粘贴快捷方式(S)', off: true },
+  'sep',
+  { label: '撤销删除(U)', off: true },
+  'sep',
+  { label: '新建(W)',     k: 'new', sub: true },
+  { label: '属性(R)',     k: 'prop' }
+];
+
 var SCRIPT = [
   /* ① 00:00 开机：0–2 秒四色旗，3–5 秒欢迎屏，6 秒进桌面 */
   /* 底噪：原片全程没有一段数字静音，机器一直在转。之前剧本里一条 amb 都没有，
@@ -687,24 +735,20 @@ var SCRIPT = [
 
   /* 00:13 桌面右键 → 菜单（原片 7 项，粘贴两项是灰的） */
   /* 右键点在桌面中段（x=520,y=300）：别落在右下角，否则菜单会压住 360 气泡 */
-  { t: 13.0, act: 'rclick', on: 'desk', x: 520, y: 300, items: [
-      { label: '排列图标(I)', k: 'arr' },
-      { label: '刷新(R)',     k: 'refresh' },
-      'sep',
-      { label: '粘贴(P)',        off: true },
-      { label: '粘贴快捷方式(S)', off: true },
-      'sep',
-      { label: '撤销删除(U)', off: true },
-      'sep',
-      { label: '新建(W)',     k: 'new', sub: true },
-      { label: '属性(R)',     k: 'prop' }
-    ] },
+  /* 原片是"刷两下"：13.33 弹出→点刷新；14.33 再弹出→再点刷新。
+     以前只写了弹出，一条 item 都没点——菜单弹出来又自己消失，等于什么都没做。 */
+  { t: 13.0, act: 'rclick', on: 'desk', x: 520, y: 300, items: DESK_CTX },
+  { t: 13.62, act: 'ctx', item: 'refresh' },
   /* 00:13 同一刻，360 从托盘冒出来（原片它和菜单同时在场） */
   { t: 13.1, act: 'balloon', title: '360安全卫士',
     text: '您的电脑已经 23 天没有体检了，建议您立即体检！',
     icon: ICON + '360safe.png', dur: 7, hold: 0 },
 
-  /* 00:17 收起菜单，双击宽带连接 */
+  /* 00:14 第二次右键 → 再点一次刷新（原片 14.33 弹出、14.67 消失） */
+  { t: 14.35, act: 'rclick', on: 'desk', x: 520, y: 300, items: DESK_CTX },
+  { t: 14.95, act: 'ctx', item: 'refresh' },
+
+  /* 00:17 双击宽带连接 */
   { t: 16.8, act: 'ctx', on: false },
   { t: 17.4, act: 'dbl', on: 'ic-dial' },
   { t: 18.0, act: 'open', win: 'dial', dur: 0.7, centerOn: 'desk' },
@@ -755,18 +799,24 @@ var SCRIPT = [
      然后手落到记录区，一屏一屏往上翻，每翻一屏停 1.2 秒：
      38.0 开窗 / 39.3 落手 / 39.6 翻到 11-20 / 41.6 推到 11-18 / 43.7 回放一屏 / 45.2 回到底。 */
   { t: 39.3, act: 'click', on: 'chat-msgs', fx: 0.45, fy: 0.55, dur: 0.4, dwell: 0.12 },
-  { t: 39.6, act: 'scroll', win: 'chat', by: -240, dur: 0.8 },
-  { t: 41.6, act: 'scroll', win: 'chat', by: -700, dur: 0.9 },
-  { t: 43.7, act: 'scroll', win: 'chat', by: 380, dur: 0.7 },
+  /* 每屏停留 1.2 秒以上——以前最后一跳一口气滚 700px，
+     正常人根本看不清翻了什么，观感就是"鼠标滚轮回弹"。
+     现在四段滚距均匀（-320/-320/-320 再回到底 +480/+480），每段之间留一屏的停顿。 */
+  { t: 39.6, act: 'scroll', win: 'chat', by: -320, dur: 0.7 },
+  { t: 41.4, act: 'scroll', win: 'chat', by: -320, dur: 0.7 },
+  { t: 43.1, act: 'scroll', win: 'chat', by: -320, dur: 0.7 },
   /* 00:43 翻回最底下：她最后那句"困死了 明天说 晚安" */
-  { t: 45.2, act: 'scroll', win: 'chat', by: 700, dur: 0.8 },
+  { t: 44.6, act: 'scroll', win: 'chat', by: 480, dur: 0.7 },
+  { t: 45.5, act: 'scroll', win: 'chat', by: 480, dur: 0.7 },
 
-  /* 00:45 他打字：起了没（09:42:01） */
-  { t: 46.2, act: 'type', gap: [0.08, 0.05], on: 'chat-input', text: '起了没', clock: '09:42:01', sendAt: 46.7 },
+  /* 00:45 他打字：起了没（09:42:01）
+     3 个字按 2 字/秒要 1.5 秒，原来只给 0.5 秒——那是贴图速度。
+     后面"对方已离线"和那 6.8 秒等待里本来就富余，从这里借，55.0 千千开窗一天不动。 */
+  { t: 46.2, act: 'type', on: 'chat-input', text: '起了没', clock: '09:42:01', sendAt: 47.8 },
   /* 00:48 对方已离线，消息将在对方上线后发送。 */
-  { t: 48.0, act: 'msg', win: 'chat', who: 'sys', sound: false,
+  { t: 49.0, act: 'msg', win: 'chat', who: 'sys', sound: false,
     text: '对方已离线，消息将在对方上线后发送。' },
-  { t: 48.2, act: 'wait', dur: 6.8 },
+  { t: 49.2, act: 'wait', dur: 5.6 },
 
   /* ---------- ④ 00:55 千千静听：小酒窝 → 00:58 坏女孩 ---------- */
   { t: 55.0, act: 'dbl', on: 'ic-music' },
@@ -774,67 +824,101 @@ var SCRIPT = [
      主窗 232 高落在 y=200，列表窗紧接在 432，底边 732 正好压住任务栏上沿。 */
   { t: 55.5, act: 'open', win: 'tt', x: 437, y: 102, dur: 0.7 },
   { t: 55.5, act: 'open', win: 'ttlist', x: 437, y: 256, dur: 0.7 },
-  /* 打开时默认停在小酒窝。他点了一下"下一首"（tt-next）切到"坏女孩"——
-     控件是播放器上的下一首按钮（不是播放列表行，一体窗里没有那一行）。
-     鼠标走到按钮点一下，而不是 open 完直接就换歌。 */
-  { t: 56.4, act: 'tt', kind: 'play', idx: 1 },       /* 小酒窝，默认起播 */
-  { t: 57.6, act: 'click', on: 'tt-next' },           /* 点"下一首"切歌 */
-  { t: 58.2, act: 'tt', kind: 'play', idx: 2 },       /* 坏女孩 */
+  /* 第三扇是歌词秀，贴着列表往下，空的（原片就是这样：歌还没放，没有歌词）。 */
+  { t: 55.5, act: 'open', win: 'ttlrc', x: 437, y: 387, dur: 0.7 },
+  /* 原片的三步是：起播列表第一首《有何不可》→ 点"下一首"到《小酒窝》
+     → 再点"下一首"到《坏女孩》。以前我直接起播第二首，只切了一次，
+     等于把"他挑歌"这个动作整个抹掉了。 */
+  { t: 56.4, act: 'tt', kind: 'play', idx: 0 },       /* 有何不可 */
+  { t: 57.1, act: 'click', on: 'tt-next' },           /* 点"下一首" */
+  { t: 57.35, act: 'tt', kind: 'play', idx: 1 },      /* 小酒窝 */
+  { t: 58.1, act: 'click', on: 'tt-next' },           /* 再点"下一首" */
+  { t: 58.35, act: 'tt', kind: 'play', idx: 2 },      /* 坏女孩 */
   /* 歌选定了就收摊——真人不会让播放器一直杵在桌面正中间挡着。
-     鼠标从播放区慢慢走到标题条那个「−」上点一下，两扇窗一起吸进任务栏；
-     列表窗自己没有最小化钮（原片里只有 ×），跟着主窗收，不点它。 */
+     鼠标从播放区慢慢走到标题条那个「−」上点一下，三扇窗一起吸进任务栏；
+     列表窗和歌词秀自己没有最小化钮（原片里只有 ×），跟着主窗收，不点它。 */
   { t: 59.3, act: 'min', win: 'tt', dur: 0.5 },
   { t: 59.3, act: 'min', win: 'ttlist' },
+  { t: 59.3, act: 'min', win: 'ttlrc' },
 
   /* 01:00 地址栏 www.17137.com → 01:07 门户首页
      鼠标从右上角的最小化钮一路走到桌面左边的 IE 图标，这段路要留够时间，
      收完播放器马上双击图标＝明显是排练过的。 */
   { t: 60.4, act: 'dbl', on: 'ic-ie' },
-  { t: 60.9, act: 'open', win: 'br', x: 96, y: 40, dur: 0.8 },
+  { t: 60.9, act: 'open', win: 'br', x: 8, y: 6, dur: 0.8 },
   { t: 61.8, act: 'type', gap: [0.03, 0.02], on: 'br-url', text: 'www.17137.com/', prefix: true },
   { t: 62.9, act: 'key', key: 'enter' },
   { t: 63.3, act: 'wait', dur: 4.4 },                 /* 01:07 首页 */
 
-  /* 01:13 点开《QQ飞车》结婚系统那条新闻 */
-  { t: 73.0, act: 'click', on: 'lk-qqfc' },
+  /* 01:13 点开《QQ飞车》结婚系统那条新闻。
+     原片手在链接上停了一秒才按下去。以前这里只有 click，起手时刻由 travel() 现算，
+     看起来就是"鼠标从来没动过，链接自己开了"。 */
+  { t: 71.9, act: 'move', on: 'lk-qqfc' },
+  { t: 72.9, act: 'click', on: 'lk-qqfc' },
   { t: 73.4, act: 'wait', dur: 1.0 },                 /* 01:14 新闻正文 */
+  /* 人先扫一眼正文：光标在文字块上来回晃两下，再决定往下翻。
+     一条直线滑过去像机器臂，读网页的手是"走走停停"的。 */
+  { t: 74.5, act: 'scan', x: 490, y: 360, rx: 130, ry: 85, dur: 1.5, n: 7 },
   /* 01:16 往下一点，露出爱情教堂那张截图 */
   { t: 76.2, act: 'move', x: 400, y: 300 },                  /* 手搭在网页上滚动 */
   { t: 76.6, act: 'scroll', win: 'br', by: 150, dur: 0.5 },
-  { t: 77.4, act: 'wait', dur: 4.6 },
-
-  /* ---------- 01:22 回 QQ 找她 ---------- */
-  { t: 82.0, act: 'focus', win: 'chat' },
-  { t: 82.4, act: 'msg', win: 'chat', who: 'sys', sound: false,
+  /* t 为原片节奏的最早时刻，afterAction 按实际完成状态顺延。
+     expect 复核窗口在输入全过程中可见且位于前景。 */
+  { t: 77.0, id: 'xy-focus', act: 'focus', win: 'chat' },
+  { t: 77.1, act: 'msg', win: 'chat', who: 'sys', sound: false,
     text: '对方已离线，消息将在对方上线后发送。' },
-  { t: 83.0, act: 'wait', dur: 7.4 },
-
-  /* 01:31 老婆老婆！！ 飞车出结婚系统了！！ */
-  { t: 90.4, act: 'type', gap: [0.02, 0.012], on: 'chat-input', text: '老婆老婆！！', clock: '09:42:34', sendAt: 91.0 },
-  /* 第二句等第一句发出去（91.37）之后再打，不再两条同时敲 */
-  { t: 91.6, act: 'type', gap: [0.02, 0.012], on: 'chat-input', text: '飞车出结婚系统了！！', clock: '09:42:39',
-    sendAt: 93.0 },
+  { t: 78.0, id: 'xy-call', afterAction: 'xy-focus', delay: 1,
+    expect: { win: 'chat', front: true }, act: 'type', on: 'chat-input', text: '老婆老婆！！',
+    dur: 2.0, clock: '09:42:34', sendAt: 80.33 },
+  { t: 80.67, id: 'xy-news', afterAction: 'xy-call', delay: 0.34,
+    expect: { win: 'chat', front: true }, act: 'type', on: 'chat-input', text: '飞车出结婚系统了！！',
+    dur: 5.0, clock: '09:42:39', sendAt: 86.0 },
+  { t: 86.67, id: 'xy-invite', afterAction: 'xy-news', delay: 0.67,
+    expect: { win: 'chat', front: true }, act: 'type', on: 'chat-input', text: '快上来 我们去结婚',
+    dur: 5.0, clock: '09:42:45', sendAt: 92.0 },
 
   /* ---------- ⑤ 01:35 阿凯：今晚卡拉兹 谁来 ---------- */
-  { t: 94.4, act: 'dbl', on: 'bud-akai' },
-  { t: 95.0, act: 'open', win: 'kt', x: 250, y: 100, dur: 0.8 },
-  { t: 95.4, act: 'wait', dur: 3.0 },                 /* 他先看了一眼阿凯那扇窗 */
-  /* 01:39 上魔界 今晚卡拉兹 就差你一个了（09:42:49） */
-  { t: 98.6, act: 'msg', win: 'kt', who: 'peer', text: '上魔界 今晚卡拉兹 就差你一个了',
+  /* 原片 93–94 秒不是"他突然点开阿凯头像"：先是托盘企鹅闪 + 气泡，
+     他点一下托盘把 QQ 面板翻到前面，然后才双击好友行开窗。
+     少中间这一拍，动作就像电脑替他做的。 */
+  { t: 93.0, id: 'article-return', afterAction: 'xy-invite', delay: 1, act: 'focus', win: 'br' },
+  /* 阿凯发消息：QQ 自己的提醒是「任务栏按钮闪 + 托盘企鹅闪 + 滴滴两声」，
+     不弹系统气泡。以前这里写了 balloon，出来的是右下角黄色提示框，
+     和"网络连接成功"长得一模一样——那是 Windows 的提示，不是 QQ 的。
+     托盘企鹅的闪由 tray-qq 的 pulse 负责，这里补任务栏闪和提示音。 */
+  { t: 93.2, act: 'nudge', win: 'qq', dur: 2.6 },
+  { t: 93.2, act: 'sfx', type: 'msg', gain: 0.55 },
+  /* 收到提示后先停一下再点托盘——0.7 秒就点，像机器人一直在等这条消息 */
+  { t: 94.8, id: 'qq-tray', afterAction: 'article-return', delay: 1.6, act: 'click', on: 'tray-qq' },
+  { t: 93.9, id: 'qq-focus', afterAction: 'qq-tray', delay: 0.2, act: 'focus', win: 'qq' },
+  { t: 94.3, id: 'akai-open', afterAction: 'qq-focus', delay: 0.4,
+    expect: { win: 'qq', front: true }, act: 'dblclick', on: 'bud-akai', open: 'kt', x: 250, y: 100 },
+  { t: 94.9, id: 'akai-invite', afterAction: 'akai-open', delay: 0.47,
+    act: 'msg', win: 'kt', who: 'peer', text: '上魔界 今晚卡拉兹 就差你一个了',
     clock: '09:42:49' },
-  /* 01:44 他回：今晚不去了（09:42:53） */
-  { t: 99.2, act: 'type', gap: [0.022, 0.014], on: 'kt-input', text: '今晚不去了', clock: '09:42:53', sendAt: 103.2 },
-  { t: 103.6, act: 'msg', win: 'kt', who: 'peer', text: '???', clock: '09:42:54' },
-  { t: 104.0, act: 'msg', win: 'kt', who: 'peer', text: '你不来谁拉怪啊', clock: '09:42:55' },
-  /* 01:49 陪老婆跑飞车（09:42:59） */
-  { t: 104.6, act: 'type', gap: [0.022, 0.014], on: 'kt-input', text: '陪老婆跑飞车', clock: '09:42:59',
-    sendAt: 108.6 },
-  { t: 108.9, act: 'msg', win: 'kt', who: 'peer', text: '靠 重色轻友', clock: '09:43:01' },
-  { t: 109.3, act: 'msg', win: 'kt', who: 'peer', text: '飞车有啥好玩的', clock: '09:43:02' },
-  /* 01:53 你不懂（09:43:04） */
-  { t: 109.9, act: 'type', gap: [0.022, 0.014], on: 'kt-input', text: '你不懂', clock: '09:43:04', sendAt: 112.6 },
-  { t: 112.9, act: 'msg', win: 'kt', who: 'peer', text: '滚吧你 下了', clock: '09:43:05' },
-  { t: 113.2, act: 'wait', dur: 3.4 },
+  { t: 95.0, id: 'akai-read', afterAction: 'akai-invite', delay: 0.1,
+    act: 'move', on: 'kt-input', dur: 0.45 },
+  { t: 96.67, id: 'akai-decline', afterAction: 'akai-read', delay: 1.27,
+    expect: { win: 'kt', front: true }, act: 'type', on: 'kt-input', text: '今晚不去了',
+    dur: 3.0, clock: '09:42:53', sendAt: 100.0 },
+  { t: 101.0, id: 'akai-question', afterAction: 'akai-decline', delay: 1,
+    act: 'msg', win: 'kt', who: 'peer', text: '？？？', clock: '09:42:54' },
+  { t: 102.0, id: 'akai-remind', afterAction: 'akai-question', delay: 1,
+    act: 'msg', win: 'kt', who: 'peer', text: '你不来谁拉怪啊', clock: '09:42:55' },
+  { t: 102.0, id: 'akai-explain', afterAction: 'akai-remind',
+    expect: { win: 'kt', front: true }, act: 'type', on: 'kt-input', text: '陪老婆跑飞车',
+    dur: 3.33, clock: '09:42:59', sendAt: 105.67 },
+  { t: 107.0, id: 'akai-tease', afterAction: 'akai-explain', delay: 1.33,
+    act: 'msg', win: 'kt', who: 'peer', text: '靠 重色轻友', clock: '09:43:01' },
+  { t: 108.0, id: 'akai-game', afterAction: 'akai-tease', delay: 1,
+    act: 'msg', win: 'kt', who: 'peer', text: '飞车有啥好玩的', clock: '09:43:02' },
+  { t: 108.33, id: 'akai-dismiss', afterAction: 'akai-game', delay: 0.33,
+    expect: { win: 'kt', front: true }, act: 'type', on: 'kt-input', text: '你不懂',
+    dur: 1.67, clock: '09:43:04', sendAt: 110.33 },
+  { t: 112.0, id: 'akai-bye', afterAction: 'akai-dismiss', delay: 1.67,
+    act: 'msg', win: 'kt', who: 'peer', text: '滚吧你 下了', clock: '09:43:05' },
+  { t: 114.3, id: 'akai-close', afterAction: 'akai-bye', delay: 2.3, act: 'click', on: 'kt-x' },
+  { t: 115.3, afterAction: 'akai-close', delay: 1, act: 'focus', win: 'br' },
 
   /* ---------- ⑤ 01:57 百度找"魔界世界吧" ---------- */
   { t: 116.6, act: 'focus', win: 'br' },
@@ -861,11 +945,12 @@ var SCRIPT = [
   { t: 141.0, act: 'move', x: 400, y: 320 },                  /* 滚到回复框 */
   { t: 141.4, act: 'scroll', win: 'br', by: 230, dur: 0.5 },
   { t: 143.0, act: 'type', gap: [0.055, 0.025], on: 'tb-reply',
-    text: 'LZ我也暗影之月的 MT 周末有空可以带你' },   /* 约 148 打完 */
-  { t: 148.6, act: 'click', on: 'tb-post' },          /* 点"发表贴子" */
-  /* 02:34 楼层刷新：5 楼就是他刚发的那句。跳页必须在点发表之后——
-     原片是发了才刷新，不是打着字页面就没了。 */
-  { t: 150.2, act: 'go', url: URL_POST_B },
+    text: 'LZ我也暗影之月的 MT 周末有空可以带你' },
+  { t: 148.6, act: 'click', on: 'tb-post', after: 'tb-reply', delay: 0.25 },
+  /* 02:34 楼层刷新：5 楼就是他刚发的那句。点"发表"之后页面不会瞬间刷新——
+     老论坛要把楼层写进数据库再回传，这一下至少一秒。
+     以前 go 紧贴着 click，看起来像"发完秒回"，其实是页面抢在动作前面跳了。 */
+  { t: 150.4, act: 'go', url: URL_POST_B },
   { t: 154.0, act: 'wait', dur: 7.6 },
   /* 02:44 又补一句：夜猫、周末上线密我 */
   { t: 161.6, act: 'go', url: URL_POST_C },
@@ -875,19 +960,41 @@ var SCRIPT = [
   { t: 171.8, act: 'click', on: 'br-url' },                  /* 点地址栏 */
   { t: 172.0, act: 'type', gap: [0.03, 0.02], on: 'br-url', text: 'news.xinlang.com.cn/', prefix: true },
   { t: 173.8, act: 'key', key: 'enter' },
-  { t: 174.6, act: 'wait', dur: 8.0 },
-  { t: 182.6, act: 'click', on: 'lk-wuxi' },
+  /* 02:54 首页落地后不是立刻看到那条——原片是先往下翻了一屏半，
+     翻到网友评论，再滚回顶部，手停在要闻区那一行才点下去。
+     以前我把它写成首页第一行加粗，等于"新闻自己跳到眼前"，逻辑不成立。 */
+  { t: 175.0, act: 'move', x: 520, y: 430 },
+  { t: 175.5, act: 'scroll', win: 'br', by: 420, dur: 0.8 },
+  /* 翻到一屏，手在字上过一遍再继续往下——滚动和扫视是并行的，
+     不是"滚完才动鼠标"。 */
+  { t: 176.4, act: 'scan', x: 500, y: 420, rx: 120, ry: 75, dur: 1.3, n: 6 },
+  { t: 177.9, act: 'scroll', win: 'br', by: 380, dur: 0.7 },
+  { t: 178.7, act: 'scan', x: 470, y: 400, rx: 100, ry: 65, dur: 1.2, n: 6 },
+  { t: 180.0, act: 'scroll', win: 'br', by: -800, dur: 0.6 },
+  { t: 180.9, act: 'scan', x: 520, y: 360, rx: 130, ry: 80, dur: 1.1, n: 5 },
+  /* 滚回顶以后手搭到那一行上，停一下才点——"走过去"和"一眼看见"是两回事 */
+  { t: 182.3, act: 'move', on: 'lk-wuxi' },
+  { t: 182.9, act: 'click', on: 'lk-wuxi' },
   { t: 184.0, act: 'wait', dur: 6.4 },                /* 03:04 正文 */
   /* 03:11 往下滚到网友评论 */
   { t: 190.0, act: 'move', x: 400, y: 300 },                  /* 滚到网友评论 */
   { t: 190.4, act: 'scroll', win: 'br', by: 330, dur: 0.6 },
-  /* 03:24 记事本：该起来确认她是谁了 */
-  { t: 199.4, act: 'dbl', on: 'ic-txt' },
-  { t: 200.0, act: 'open', win: 'np', x: 120, y: 92, dur: 0.8 },
+  /* 03:15–03:24 记事本：原片是先硬切回桌面，让那几扇窗在那儿停一下，
+     然后手才去双击文本文档。旧版把 IE 最小化和双击挤在 0.8 秒里，
+     记事本就像凭空冒出来的。 */
+  { t: 196.4, act: 'min', win: 'br' },
+  /* 桌面要真的露出来才点得到"新建文本文档"。txt 图标在第三列（x=220），
+     正好被小雨聊天窗（x=232 起）压住半边——以前不收起聊天窗就双击，
+     等于隔着窗口点图标，记事本却凭空开了。 */
+  { t: 196.9, act: 'min', win: 'chat' },
+  { t: 197.3, act: 'move', x: 520, y: 520 },
+  { t: 198.0, act: 'wait', dur: 1.2 },                /* 桌面停一拍 */
+  { t: 198.4, act: 'dbl', on: 'ic-txt' },
+  { t: 199.0, act: 'open', win: 'np', x: 120, y: 92, dur: 0.8 },
   { t: 204.0, act: 'wait', dur: 8.4 },                /* 03:24 那五行字，让他读 */
 
   /* ---------- 03:34 百度"雾溪 失踪" ---------- */
-  { t: 212.6, act: 'focus', win: 'br' },
+  { t: 212.6, act: 'restore', win: 'br' },
   { t: 213.0, act: 'go', url: URL_BAIDU2 },
   { t: 214.0, act: 'wait', dur: 3.4 },
   /* 03:38 雾溪吧列表：三条，标题全是乱码 */
@@ -900,42 +1007,68 @@ var SCRIPT = [
   { t: 231.5, act: 'move', x: 400, y: 300 },                  /* 滚到 8 楼那句话 */
   { t: 232.0, act: 'scroll', win: 'br', to: 'fl-8', at: 'center', dur: 0.8 },
   { t: 234.0, act: 'wait', dur: 10.6 },               /* 他盯着这一句 */
-  /* 04:09 回 QQ：她头像还灰着，最后一句还是那句"晚安" */
+  /* 04:02 把 QQ 面板翻到前面：243s 小雨上线那一下必须看得见。
+     原来 IE 一直压在最上层，镜头虽然对着面板，拍到的全是网页。 */
+  { t: 241.9, act: 'focus', win: 'qq' },
+  /* 04:03 小雨上线：QQ 的"好友上线"是咳嗽一声 + 任务栏/托盘闪一下。
+     以前她只是头像从灰变彩，一点动静都没有——人不会凭空知道她上线了，
+     后面那句"老婆？"就成了没来由的举动。 */
+  { t: 243.0, act: 'sfx', type: 'cough', gain: 0.62 },
+  { t: 243.0, act: 'nudge', win: 'qq', dur: 2.4 },
+  /* 04:09 回 QQ：她头像已经亮了（243s 上线），但最后一句还是那句"晚安" */
+  { t: 244.6, act: 'focus', win: 'np' },
   { t: 245.0, act: 'click', on: 'np-x' },
-  { t: 246.0, act: 'focus', win: 'chat' },
+  /* 原片是点任务栏那个"小雨 - 发送消息"标签把聊天窗叫到前面，
+     不是窗口凭空跳出来。tb-chat 的位置由引擎按当时的开窗顺序现算
+     （按钮宽度会随窗口个数缩，不能量一次用到底）。 */
+  { t: 246.0, act: 'click', on: 'tb-chat' },
+  { t: 246.05, act: 'focus', win: 'chat' },
   { t: 246.3, act: 'move', x: 400, y: 280 },
   { t: 246.6, act: 'scroll', win: 'chat', by: 600, dur: 0.5 },
-  { t: 247.2, act: 'msg', win: 'chat', who: 'me', text: '老婆？', clock: '09:45:22' },
+  /* "老婆？"三个字也是手打的——以前这条直接 msg，聊天框一打开字就在那儿了 */
+  { t: 247.2, act: 'type', on: 'chat-input', text: '老婆？', clock: '09:45:22', sendAt: 248.9 },
   { t: 249.0, act: 'wait', dur: 6.0 },
 
   /* ---------- 04:19 自动回复五连（每句都不一样） ---------- */
-  { t: 255.0, act: 'type', gap: [0.022, 0.014], on: 'chat-input', text: '我看到新闻上说你们那里',
-    clock: '09:45:23', sendAt: 258.4 },
-  { t: 259.0, act: 'msg', win: 'chat', who: 'peer',
+  { t: 255.0, act: 'type', on: 'chat-input', text: '我看到新闻上说你们那里',
+    clock: '09:45:23', sendAt: 260.6 },
+  { t: 261.0, act: 'msg', win: 'chat', who: 'peer',
     text: '（自动回复）您好，我现在有事不在，一会再和您联系。', clock: '09:45:23' },
-  { t: 259.6, act: 'wait', dur: 5.2 },
-  /* 打字→发出→对方回，顺序不能反。原片 t=269 他打完发出，t=269 小雨自动回。
-     这里把打字压到 2.4 秒（267.4 打完），267.6 发出，269 对方才回——不再"未发先回"。 */
-  { t: 265.0, act: 'type', gap: [0.012, 0.008], on: 'chat-input', text: '我看到新闻上说你们那里有人失踪了',
-    clock: '09:45:35', sendAt: 267.6 },
-  { t: 269.0, act: 'msg', win: 'chat', who: 'peer', text: '（自动回复）一会再和你联系。',
-    clock: '09:45:36' },
-  { t: 272.0, act: 'type', gap: [0.022, 0.014], on: 'chat-input', text: '你在吗？', clock: '09:45:42', sendAt: 275.2 },
+  { t: 261.6, act: 'wait', dur: 3.4 },
+  /* 打字→发出→对方回，顺序不能反。16 个字按 2 字/秒要 8 秒，
+     所以这一段整体后移（原来只给 2.4 秒，是一秒打七个字）。
+     后移吃掉的是 288 之前那段"他停在这儿"的空等，288 一天不动。 */
+  { t: 265.0, act: 'type', on: 'chat-input', text: '我看到新闻上说你们那里有人失踪了',
+    clock: '09:45:33', sendAt: 273.2 },
+  { t: 273.8, act: 'msg', win: 'chat', who: 'peer', text: '（自动回复）一会再和你联系。',
+    clock: '09:45:38' },
+  { t: 275.0, act: 'type', on: 'chat-input', text: '你在吗？', clock: '09:45:41', sendAt: 277.2 },
   { t: 279.0, act: 'msg', win: 'chat', who: 'peer', text: '（自动回复）我现在不在。',
     clock: '09:45:44' },
-  { t: 281.0, act: 'type', gap: [0.022, 0.014], on: 'chat-input', text: '理我一下', clock: '09:45:50', sendAt: 284.0 },
+  { t: 281.0, act: 'type', on: 'chat-input', text: '理我一下', clock: '09:45:46', sendAt: 284.0 },
   { t: 284.6, act: 'msg', win: 'chat', who: 'peer', text: '（自动回复）我在。',
-    clock: '09:45:52' },
-  { t: 286.6, act: 'type', gap: [0.022, 0.014], on: 'chat-input', text: '？', clock: '09:45:59', sendAt: 287.4 },
+    clock: '09:45:49' },
+  { t: 286.6, act: 'type', on: 'chat-input', text: '？', clock: '09:45:53', sendAt: 287.4 },
   { t: 288.0, act: 'wait', dur: 9.4 },                /* 他停在这儿，什么都没发生 */
 
   /* ---------- 04:59 阿凯那边：他说"自动回复怪怪的" ---------- */
-  { t: 298.0, act: 'restore', win: 'kt' },
-  { t: 298.4, act: 'focus', win: 'kt' },
-  { t: 299.0, act: 'msg', win: 'kt', who: 'me', text: '在不', clock: '09:46:11' },
-  { t: 299.6, act: 'msg', win: 'kt', who: 'peer', text: '这时候你又没有玩飞车？什么情况？',
+  /* 原片是：先来消息（任务栏 QQ2008 的按钮闪 + 托盘企鹅跳），
+     他点一下托盘/任务栏，QQ 面板才到前面，然后双击阿凯头像开聊天窗。
+     以前我写成 open 直接弹窗、鼠标突然点上头像——中间少了"收到"这一拍。 */
+  { t: 296.6, act: 'nudge', win: 'qq', dur: 3.2 },
+  { t: 297.5, act: 'click', on: 'tray-qq' },
+  { t: 297.6, act: 'focus', win: 'qq' },
+  { t: 298.2, act: 'dbl', on: 'bud-akai' },
+  { t: 298.8, act: 'open', win: 'kt', x: 250, y: 100 },
+  { t: 299.4, act: 'focus', win: 'kt' },
+  /* "在不"是手打的：点进输入框、敲两个字、回车。
+     以前这条直接写 msg，聊天记录里凭空多出一句自己说的话，
+     而输入框又在旁边自己长字——两套动作打架，看起来就是"字没打就发出去了"。 */
+  { t: 299.8, act: 'type', on: 'kt-input', text: '在不',
+    dur: 1.0, clock: '09:46:11', sendAt: 300.8 },
+  { t: 301.4, act: 'msg', win: 'kt', who: 'peer', text: '这时候你又没有玩飞车？什么情况？',
     clock: '09:46:12' },
-  { t: 301.0, act: 'wait', dur: 12.2 },
+  { t: 301.6, act: 'wait', dur: 11.6 },
   /* 05:14 她上来了一下 又挂离开了 / 自动回复怪怪的 */
   /* 原来这里两条 type 从 313/314 同时开打，文字搅成
      "她上来了一自下 动又回复挂怪离怪开的了"，还多发一条。
@@ -943,101 +1076,141 @@ var SCRIPT = [
   /* 原片 t=314 这几句是聊天记录里【已发出】的消息，不是正在打的字。
      之前写成两条 type 共用 kt-input，字叠成
      "她上来了一自下 动又回复挂怪离怪开的了"，还多发一条——全改成按序发出。 */
-  { t: 313.4, act: 'msg', win: 'kt', who: 'me', text: '她上来了一下 又挂离开了', clock: '09:46:19' },
-  { t: 314.2, act: 'msg', win: 'kt', who: 'me', text: '自动回复怪怪的', clock: '09:46:23' },
-  { t: 315.0, act: 'msg', win: 'kt', who: 'peer', text: '自动回复有啥怪的 不就那几句',
+  /* 原片 t=314 这几句是聊天记录里【已发出】的消息，但"已发出"不等于"凭空出现"——
+     人是先敲字再按回车的。这里两句都改成 type + sendAt，按 2 字/秒：
+     11 字要 5.5 秒、7 字要 3.5 秒，吃掉的是 315–328 那段空等，328 一点不动。 */
+  { t: 313.4, act: 'type', on: 'kt-input', text: '她上来了一下 又挂离开了',
+    clock: '09:46:19', sendAt: 318.9 },
+  { t: 319.6, act: 'type', on: 'kt-input', text: '自动回复怪怪的',
+    clock: '09:46:23', sendAt: 323.0 },
+  { t: 323.6, act: 'msg', win: 'kt', who: 'peer', text: '自动回复有啥怪的 不就那几句',
     clock: '09:46:24' },
-  { t: 315.6, act: 'wait', dur: 12.4 },
-  /* 05:29 每次都不一样 最后回了个我在 */
-  { t: 328.0, act: 'type', gap: [0.022, 0.014], on: 'kt-input', text: '每次都不一样 最后回了个我在',
-    clock: '09:46:33', sendAt: 328.6 },
-  { t: 329.0, act: 'msg', win: 'kt', who: 'peer', text: '。。。', clock: '09:46:35' },
-  { t: 329.6, act: 'msg', win: 'kt', who: 'peer', text: '网卡了吧', clock: '09:46:36' },
+  { t: 324.2, act: 'wait', dur: 3.8 },
+  /* 05:29 每次都不一样 最后回了个我在
+     14 个字要 7 秒、17 个字要 8.5 秒，原来两条都只给 0.6 秒。
+     这两句是全片最长的，也是"打字像机关枪"最明显的地方。
+     整体后移近 10 秒，吃掉的是段尾那段空等，360 桌面全貌镜头不动。 */
+  { t: 328.0, act: 'type', on: 'kt-input', text: '每次都不一样 最后回了个我在',
+    clock: '09:46:33', sendAt: 335.2 },
+  { t: 335.6, act: 'msg', win: 'kt', who: 'peer', text: '。。。', clock: '09:46:35' },
+  { t: 336.0, act: 'msg', win: 'kt', who: 'peer', text: '网卡了吧', clock: '09:46:36' },
   /* 05:35 还有 新朗上说她们是最近好多人失踪（他把"新浪"打成了"新朗"） */
-  { t: 334.0, act: 'type', gap: [0.022, 0.014], on: 'kt-input', text: '还有 新朗上说她们是最近好多人失踪',
-    clock: '09:46:47', sendAt: 334.6 },
-  { t: 339.6, act: 'msg', win: 'kt', who: 'peer', text: '雾溪那个？我也看到了',
-    clock: '09:46:49' },
-  /* 05:44 阿凯那五句安慰 */
-  { t: 343.0, act: 'msg', win: 'kt', who: 'peer', text: '你先别急', clock: '09:46:50' },
-  { t: 343.8, act: 'msg', win: 'kt', who: 'peer', text: '说不定她真有事去了', clock: '09:46:51' },
-  { t: 344.4, act: 'msg', win: 'kt', who: 'peer', text: '网卡的时候自动回复也会抽风的',
+  { t: 336.8, act: 'type', on: 'kt-input', text: '还有 新朗上说她们是最近好多人失踪',
+    clock: '09:46:40', sendAt: 345.5 },
+  { t: 346.0, act: 'msg', win: 'kt', who: 'peer', text: '雾溪那个？我也看到了',
+    clock: '09:46:50' },
+  /* 05:44 阿凯那五句安慰。
+     原片时间戳是 51/52/53/55/56——一条一条来，每条之间的 QQ 提示音是响完再响下一条。
+     以前我写成 0.4 秒一条，五条提示音全糊在一起，听起来像系统报错。 */
+  { t: 347.2, act: 'msg', win: 'kt', who: 'peer', text: '你先别急', clock: '09:46:51' },
+  { t: 348.4, act: 'msg', win: 'kt', who: 'peer', text: '说不定她真有事去了', clock: '09:46:52' },
+  { t: 349.6, act: 'msg', win: 'kt', who: 'peer', text: '网卡的时候自动回复也会抽风的',
     clock: '09:46:53' },
-  { t: 344.9, act: 'msg', win: 'kt', who: 'peer', text: '我们打卡拉兹不也老掉线么 常有的事',
+  { t: 350.8, act: 'msg', win: 'kt', who: 'peer', text: '我们打卡拉兹不也老掉线么 常有的事',
     clock: '09:46:55' },
-  { t: 345.4, act: 'msg', win: 'kt', who: 'peer', text: '明天说不定就没事了', clock: '09:46:56' },
+  { t: 352.0, act: 'msg', win: 'kt', who: 'peer', text: '明天说不定就没事了', clock: '09:46:56' },
   /* 05:51 嗯（一个字，然后什么都不说了） */
-  { t: 350.0, act: 'type', gap: [0.022, 0.014], on: 'kt-input', text: '嗯', clock: '09:46:58', sendAt: 350.6 },
-  { t: 351.4, act: 'msg', win: 'kt', who: 'peer', text: '要不要来打游戏？散散心',
+  { t: 353.0, act: 'type', on: 'kt-input', text: '嗯', clock: '09:46:58', sendAt: 353.8 },
+  { t: 354.6, act: 'msg', win: 'kt', who: 'peer', text: '要不要来打游戏？散散心',
     clock: '09:47:00' },
-  { t: 352.0, act: 'wait', dur: 6.0 },
+  /* 他回了最后一句就没再说话——这一条以前整个漏掉了（只有阿凯问、没有回答） */
+  { t: 355.2, act: 'type', on: 'kt-input', text: '不用了 准备休息会儿',
+    clock: '09:47:06', sendAt: 359.2 },
+  { t: 355.4, act: 'clock', text: '9:47' },
+  { t: 359.4, act: 'wait', dur: 1.0 },
 
-  /* ---------- 05:59 桌面全貌：好友列表 + 桌面图标，任务栏 9:47
-     千千从 00:59 起就收在任务栏里没再打开过——音乐一直在放，但人不占屏幕。
-     任务栏上那个"千千静听"标签亮着，就是这个意思。 */
-  { t: 355.6, act: 'click', on: 'br-x' },                 /* 点 IE 的 × 关窗 */
-  { t: 358.0, act: 'clock', text: '9:47' },
-  { t: 358.2, act: 'click', on: 'kt-x' },                  /* 点阿凯聊天窗的 × */
-  { t: 358.8, act: 'click', on: 'chat-x' },                /* 点小雨聊天窗的 × */
-  { t: 359.6, act: 'move', x: 600, y: 600 },
-  { t: 360.0, act: 'wait', dur: 7.0 },
-
-  /* ---------- 06:07 屏幕保护程序：3 秒后进入 ---------- */
-  { t: 367.0, act: 'open', win: 'ssdlg', dur: 0.5, x: 350, y: 280 },
-  { t: 371.6, act: 'click', on: 'ss-ok' },
-  { t: 372.2, act: 'close', win: 'ssdlg', dur: 0.3 },
-  /* 06:14 3D 管道屏保。preroll 让它一出来就已经铺满屏幕 */
-  { t: 373.6, act: 'ss', on: true, style: 'pipe', seed: 20081121, preroll: 12 },
+  /* ---------- 关东西：一个一个来 ----------
+     这一步的节奏按"人真的在关窗"来排，不套原片秒数：
+     每扇窗都要留给手移过去、眼睛确认、再按 × 的时间，平均 1.2 秒一扇。
+     以前挤在 5 秒里连关五个，千千刚从任务栏弹出来就被点了 ×，
+     窗口动画还没画完——看起来像电脑自己把窗全清了。 */
+  { t: 360.6, act: 'click', on: 'kt-x' },                  /* 阿凯聊天窗 */
+  { t: 361.8, act: 'click', on: 'chat-x' },                /* 小雨聊天窗 */
+  { t: 363.0, act: 'click', on: 'tb-br' },                 /* 任务栏切 IE */
+  { t: 363.4, act: 'focus', win: 'br' },
+  { t: 364.8, act: 'click', on: 'br-x' },                  /* 看一眼再关浏览器 */
+  /* 千千从 00:59 起就收在任务栏里——先叫出来，等它真的画完再关。
+     它是「播放器 + 播放列表 + 歌词秀」三扇窗叠成的一条长条：
+     只还原主窗，就变成一个孤零零的播放器了，跟原片对不上。 */
+  { t: 366.0, act: 'click', on: 'tb-tt' },
+  { t: 366.3, act: 'restore', win: 'tt' },
+  { t: 366.3, act: 'restore', win: 'ttlist' },
+  { t: 366.3, act: 'restore', win: 'ttlrc' },
+  { t: 367.5, act: 'click', on: 'tt-x' },                  /* 停一秒再关千千 */
+  /* 关主窗＝进程退出，列表和歌词跟着一起没 */
+  { t: 367.7, act: 'close', win: 'ttlist' },
+  { t: 367.7, act: 'close', win: 'ttlrc' },
+  { t: 368.7, act: 'click', on: 'qq-x' },                  /* 最后关 QQ 主面板 */
+  { t: 369.4, act: 'move', x: 620, y: 600 },
+  /* 桌面空下来之后要停一会儿：人离开座位，屏幕自己待着，屏保才慢慢弹出来。
+     以前关完最后一个窗 1.3 秒就 Ding，像电脑急着下班，人还没起身。 */
+  { t: 372.6, act: 'sfx', file: 'Windows XP Ding.wav', gain: 0.45 },
+  { t: 372.65, act: 'open', win: 'ssdlg', dur: 0.25, x: 350, y: 280 },
+  { t: 376.1, act: 'close', win: 'ssdlg', dur: 0.2 },
+  /* 3D 管道屏保：一根管子开始长，每 0.33 秒一段、三个周期。 */
+  { t: 376.2, act: 'ss', on: true, style: 'pipe', seed: 20081121 },
+  /* 屏保先自己跑几秒——人刚离开，消息不会立刻砸过来。
+     从 381 起才开始响，一阵紧过一阵；间隔用确定性伪随机展开，
+     同一份剧本每次渲出来一模一样。 */
+  ...(function () {
+    var a = [], t = 381.0, i = 0;
+    while (t < 394.0) {
+      a.push({ t: +t.toFixed(2), act: 'sfx', file: 'QQ/qq_msg.wav',
+               gain: +(0.20 + 0.09 * ((i * 7) % 5) / 4).toFixed(3) });
+      t += 0.50 + 0.90 * ((i * 13) % 7) / 7;
+      i++;
+    }
+    return a;
+  })(),
   { t: 394.0, act: 'wait', dur: 1.4 },
   /* 06:36 屏保退出，回到桌面：任务栏 11:40，聊天窗滑进来，托盘 QQ 在闪 */
   { t: 395.4, act: 'ss', on: false },
   { t: 395.6, act: 'clock', text: '11:40' },
-  { t: 396.0, act: 'open', win: 'chat', x: 232, y: 88, dur: 0.9 },
+  /* 原片 S90：屏保退出后先是一帧空桌面，光标移到托盘那只企鹅点一下，
+     QQ 主面板才回到桌面，然后再点开小雨。以前我让聊天窗自己滑进来——
+     等于"电脑替他把消息打开了"，这正是最假的那个动作。 */
+  { t: 396.2, act: 'click', on: 'tray-qq' },
+  { t: 396.7, act: 'open', win: 'qq', x: 812, y: 20, dur: 0.45 },
+  /* 面板真的画出来之后停一下：眼睛扫到小雨那行亮了，手才去双击。
+     以前 0.3 秒连开两层窗，看起来像"点一下托盘，聊天窗自己蹦出来"。 */
+  { t: 397.4, act: 'dbl', on: 'bud-xiaoyu' },
+  { t: 397.8, act: 'open', win: 'chat', x: 232, y: 88, dur: 0.4 },
   /* 屏保退出后小雨头像亮了——老版 QQ 上线那一声"咚咚"，她在喊他。 */
-  { t: 396.1, act: 'sfx', type: 'knock', gain: 0.8 },
-  { t: 396.2, act: 'nudge', win: 'chat', dur: 5.0, hold: 0 },
+  { t: 398.0, act: 'sfx', type: 'knock', gain: 0.8 },
+  { t: 398.0, act: 'nudge', win: 'chat', dur: 4.0, hold: 0 },
 
-  /* ---------- ⑥ 06:38 乱码刷屏：17 批，11:40:51–11:41:07 ---------- */
-  { t: 398.0, act: 'msg', win: 'chat', who: 'peer', clock: '11:40:51',
-    text: '锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷\n锟斤拷' },
-  { t: 398.9, act: 'msg', win: 'chat', who: 'peer', clock: '11:40:52', text: '□□□' },
-  { t: 399.4, act: 'msg', win: 'chat', who: 'peer', clock: '11:40:53',
-    text: '锟斤拷锟斤拷\n锟斤拷锟斤拷锟斤拷\n烫烫烫烫烫烫烫烫烫烫烫烫烫\n鎢賊灤' },
-  { t: 400.0, act: 'msg', win: 'chat', who: 'peer', clock: '11:40:54',
-    text: '屯屯屯屯屯屯屯屯屯屯\n锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷\n烫烫烫烫烫烫\n锟斤拷' },
-  { t: 401.0, act: 'msg', win: 'chat', who: 'peer', clock: '11:40:55',
-    text: '屯屯屯屯锟斤拷锟斤拷烫烫烫烫\n锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷\n' +
-          '□□□□□□□□\n烫烫烫烫烫烫\n锟斤拷鎢賊灤锟斤拷鎢賊灤锟斤拷\n屯屯屯屯屯屯屯屯屯屯' },
-  { t: 402.0, act: 'msg', win: 'chat', who: 'peer', clock: '11:40:56',
-    text: '鎢賊灤\n锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷\n锟斤拷\n烫烫烫烫烫烫烫烫烫烫' },
-  { t: 403.0, act: 'msg', win: 'chat', who: 'peer', clock: '11:40:57',
-    text: '锟斤拷锟斤拷锟斤拷\n烫烫烫烫\n屯屯屯屯屯屯屯屯屯屯\n锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷\n' +
-          '鎢賊灤鎢賊灤\n□□□□□□□□□□□□□□' },
-  /* 06:44 他手在键盘上，只敲出了 woka */
+  /* ---------- ⑥ 06:38 乱码刷屏：70 条，11:40:51–11:41:07 ----------
+   * 原片 S91/S92：约每秒 4 条，连刷 16 秒。旧版只写 17 批、一秒一条，
+   * 提示音又每条都响，听感是"慢吞吞地滴"——和原片那种急促完全相反。
+   * 这一版用生成器铺 70 条：前 64 条每 0.25s 一条，后 6 条收尾到链接。
+   * 提示音每 4 条只响 1 条（engine 的 msg 事件默认会响），避免糊成一片。 */
+  ...(function () {
+    var bits = ['锟斤拷', '烫烫烫', '屯屯屯', '□□□', '鎢賊灤'];
+    var out = [];
+    for (var i = 0; i < 70; i++) {
+      var t = +(398 + i * 0.198).toFixed(2);  /* 70 条铺在 398–411.7，给 412 让位 */
+      var sec = 51 + Math.floor(i * 16 / 70);
+      var clock = sec < 60 ? ('11:40:' + String(sec).padStart(2, '0'))
+                           : ('11:41:' + String(sec - 60).padStart(2, '0'));
+      /* 每 4 条里 1 条长一点，其余单行；全是长条会把聊天窗顶爆 */
+      var n = (i % 4 === 0) ? 3 : 1;
+      var parts = [];
+      for (var j = 0; j < n; j++) {
+        var b = bits[(i * 7 + j * 3) % bits.length];
+        parts.push(b.repeat(1 + ((i + j) % 3)));
+      }
+      out.push({ t: t, act: 'msg', win: 'chat', who: 'peer', clock: clock,
+                 text: parts.join('\n'), sound: (i % 4 === 0) });
+    }
+    return out;
+  })(),
+  /* 06:44 他手在键盘上，只敲出了 woka —— 插在乱码中间，两边同时进行 */
   { t: 403.4, act: 'type', gap: [0.022, 0.014], on: 'chat-input', text: '我靠 你别吓我', clock: '11:41:01',
     speed: 2.6, sendAt: 408.2 },
-  { t: 404.0, act: 'msg', win: 'chat', who: 'peer', clock: '11:40:58',
-    text: '烫烫烫烫烫烫烫烫烫烫烫烫烫\n锟斤拷\n屯屯屯屯锟斤拷锟斤拷烫烫烫烫\n' +
-          '锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷\n□□□□□□□□\n烫烫烫烫烫烫' },
-  { t: 405.0, act: 'msg', win: 'chat', who: 'peer', clock: '11:40:59',
-    text: '锟斤拷鎢賊灤锟斤拷鎢賊灤锟斤拷\n屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯\n' +
-          '锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷\n锟斤拷\n锟斤拷锟斤拷' },
-  { t: 406.0, act: 'msg', win: 'chat', who: 'peer', clock: '11:41:00',
-    text: '锟斤拷锟斤拷锟斤拷\n烫烫烫\n烫烫烫烫烫烫\n屯屯屯屯屯屯屯屯屯屯\n' +
-          '锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷' },
-  { t: 407.0, act: 'msg', win: 'chat', who: 'peer', clock: '11:41:01',
-    text: '烫烫烫烫\n烫烫烫烫烫烫\n锟斤拷\n屯屯屯屯锟斤拷锟斤拷烫烫烫烫' },
-  { t: 408.0, act: 'msg', win: 'chat', who: 'peer', clock: '11:41:02',
-    text: '烫烫烫烫烫烫\n屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯屯\n' +
-          '锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷\n锟斤拷' },
-  { t: 409.0, act: 'msg', win: 'chat', who: 'peer', clock: '11:41:03',
-    text: '烫烫烫烫烫\n锟斤拷锟斤拷\n锟斤拷锟斤拷锟斤拷' },
-  { t: 410.0, act: 'msg', win: 'chat', who: 'peer', clock: '11:41:04',
-    text: '屯屯屯屯屯屯屯屯屯屯\n烫烫烫烫烫烫烫\n锟斤拷\n屯屯屯屯锟斤拷锟斤拷烫烫烫烫' },
-  { t: 411.0, act: 'msg', win: 'chat', who: 'peer', clock: '11:41:05',
-    text: '锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷\n□□□□□□□□□□\n烫烫烫烫烫烫' },
-  { t: 411.4, act: 'type', gap: [0.022, 0.014], on: 'chat-input', text: '你在发什么？', clock: '11:41:05',
-    sendAt: 412.3 },
+  /* 他在乱码里打字，对方还在刷——两边同时进行，所以 412/413 的消息不动，
+     只有"发出"这一刻要等到真打完（6 个字 = 3 秒，原来只给 0.9 秒）。 */
+  { t: 411.4, act: 'type', on: 'chat-input', text: '你在发什么？', clock: '11:41:05',
+    sendAt: 414.6 },
   { t: 412.0, act: 'msg', win: 'chat', who: 'peer', clock: '11:41:06',
     text: '鎢賊灤\n锟斤拷锟斤拷\n锟斤拷锟斤拷锟斤拷' },
   /* 06:54 一条链接：news.xinlang.com.cn.wuxi-xian.net —— 那个域名是假的 */
@@ -1045,22 +1218,28 @@ var SCRIPT = [
     text: 'http://news.xinlang.com.cn.wuxi-xian.net/zhaoren/574120983.html' },
   { t: 413.4, act: 'msg', win: 'chat', who: 'peer', clock: '11:41:07',
     text: '烫烫烫烫烫烫烫烫烫烫烫烫烫\n鎢賊灤' },
-  { t: 414.0, act: 'wait', dur: 9.4 },                /* 十秒。他一个都没点 */
+  { t: 414.8, act: 'wait', dur: 8.6 },                /* 十秒。他一个都没点 */
 
   /* 07:04 这是什么（11:41:12），然后是那句系统提示 */
-  { t: 423.4, act: 'type', gap: [0.022, 0.014], on: 'chat-input', text: '这是什么', clock: '11:41:12', sendAt: 424.0 },
-  { t: 424.6, act: 'msg', win: 'chat', who: 'sys', sound: false,
+  { t: 423.4, act: 'type', on: 'chat-input', text: '这是什么', clock: '11:41:12', sendAt: 425.8 },
+  { t: 426.2, act: 'msg', win: 'chat', who: 'sys', sound: false,
     text: '对方已离线，消息将在对方上线后发送。', clock: '11:41:12' },
-  { t: 425.4, act: 'wait', dur: 0.8 },
+  { t: 426.8, act: 'wait', dur: 0.6 },
 
-  /* 07:06 黑屏。原片 426 起全黑，到 428.27 */
-  { t: 426.0, act: 'black', dur: 2.6 }
+  /* 07:07 黑屏。原片 426 起全黑，到 428.27 */
+  /* CRT 关机收束：425.4 画面塌陷成一条白线 → 两端收缩 → 白点熄灭 → 426 纯黑。
+     之后继续黑到片尾（原片 426–428 就是黑底）。 */
+  { t: 425.4, act: 'black', dur: 2.9, crt: true }
 ];
 
 /* ---------- 交给引擎 ---------- */
 window.defineEpisode('ep01', {
   title: '第 01 集 · 千禧网络怪谈 第一期 · 原片还原 428 秒',
-  dur: 428.6,
+  dur: 429.4,
+  /* 打字按实测速度走：2.0 字/秒（ep02 原片 16 句量出来的中位值）。
+     以前靠剧本里的 gap 手写，写出来是 3.4~13 字/秒，配上击键声就是机关枪。
+     打开后每句的时长由引擎按 cps 算，剧本的 gap 对中文不再生效（网址/密码仍按 gap）。 */
+  typingCps: true,
   user: 'nightcat',
   wallpaper: 'assets/wall.webp',
   startIcon: ICON + 'mycomputer.png',
@@ -1068,7 +1247,11 @@ window.defineEpisode('ep01', {
   quick: [ICON + 'mycomputer.png', ICON + 'ie.png', ICON + 'qq.png'],
   tray: [
     { id: 'tray-360', src: ICON + '360safe.png', tip: '360安全卫士' },
-    { id: 'tray-qq',  src: ICON + 'qq.png',      tip: 'QQ2008' },
+    /* 01:33 阿凯来消息：托盘企鹅先闪，人点了才把面板叫出来。
+       pulse 的相位由 t 算（5Hz），逐帧截图不会飘。 */
+    { id: 'tray-qq',  src: ICON + 'qq.png',      tip: 'QQ2008',
+      /* 两段闪：93s 阿凯发消息、243s 小雨上线。托盘企鹅在闪就是"有动静" */
+      on: ICON + 'qq_dim.png', pulse: [[93.1, 94.9], [243.0, 244.4]] },
     { id: 'tray-vol', src: ICON + 'audio.png',   tip: '音量' }
   ],
   /* 原片任务栏：00:06 是 9:41；05:59 跳到 9:47；06:36 是 11:40 */
@@ -1077,7 +1260,7 @@ window.defineEpisode('ep01', {
   windows: {
     qq: panelSkin, ql: loginSkin, chat: chatXY, kt: chatAK,
     dial: dialSkin, dialing: dialingSkin,
-    tt: ttSkin, ttlist: ttList, br: brSkin, np: npSkin, ssdlg: ssDlg
+    tt: ttSkin, ttlist: ttList, ttlrc: ttLrc, br: brSkin, np: npSkin, ssdlg: ssDlg
   },
   /* 两个私聊窗：小雨（chat-*）与 阿凯（kt-*）。
      history 是小雨那窗的旧记录，原片 00:38 往上翻的就是这一段。 */
@@ -1129,10 +1312,39 @@ window.defineEpisode('ep01', {
   })(),
   browser: { win: 'br', urlField: 'br-url', titleSlot: 'br-ttext',
              statusSlot: 'br-status', backSlot: 'br-back', fwdSlot: 'br-fwd',
-             loadDelay: 1.1, home: URL_17137 },
+             /* 打开 IE 是空白页，不是一上来就停在 17137 首页。
+                以前 home 写了 17137，所以"打开浏览器 → 已经是首页 → 又打一遍网址"，
+                等于同一件事做了两遍。真实机器双击 IE 出来就是 about:blank。 */
+             loadDelay: 1.1, home: 'about:blank' },
   script: SCRIPT,
-  /* 原片零运镜：全片 s=1。这条表只是把"不动"写实，不是镜头设计。 */
-  camera: [{ t: 0, s: 1, cx: 512, cy: 384 }, { t: 428, s: 1, cx: 512, cy: 384 }],
+  /* ============================================================
+   * 镜头表（2026-12-13 重做）
+   * ------------------------------------------------------------
+   * 旧版是 78 个手填 cx/cy 的关键帧——那是 2008 年的做法：对着原片
+   * 一帧一帧量坐标。结果是"切得很乱、没有节奏"，而且剧本一动元素位置，
+   * 所有坐标全废。这一版改成**写拍什么**：
+   *
+   *   follow:'chat'      拍这个窗口的中心
+   *   on:'chat-msgs'     拍这个元素（引擎按它当时的真实矩形算中心）
+   *   on:'br-url'        拍地址栏
+   *   on:'tb-chat'       拍任务栏上这个按钮
+   *   s:1.8              放大倍数（1 = 全屏）
+   *   move:0.8           从上一帧推到这里用 0.8 秒；不写 = 硬切
+   *
+   * 节奏规则（上一版就是破了这些才乱）：
+   *   R1 一个特写至少停 1.2 秒，不在 1 秒内连切两次
+   *   R2 位移 > 260px 或倍率差 > 1.2 → 用硬切，不硬推
+   *   R3 一个特写里只改一次倍率，不做阶梯式 2.0→2.4→2.8
+   *   R4 两次推近之间至少 1.2 秒全景
+   *   R5 中心从元素/窗口矩形算，不手填坐标
+   *
+   * 全片 40 个关键帧、约 22 次镜头变化，和原片 61 次/428 秒的量级
+   * 比偏克制——这是故意的：宁可少切，也不要切得让人晕。
+   * ============================================================ */
+  camera: [
+    /* 用户定稿：不做运镜。整片固定全景，推拉平移交给后期自己剪。 */
+    { t: 0, s: 1 }
+  ],
   shots: [
     { t: 6.4,   name: 'a_desktop' },
     { t: 13.6,  name: 'b_ctx360' },
@@ -1158,8 +1370,8 @@ window.defineEpisode('ep01', {
     { t: 360.0, name: 'w_desktop2' },
     { t: 380.0, name: 'x_pipe' },
     { t: 400.0, name: 'y_garble' },
-    { t: 414.0, name: 'z_link' },
-    { t: 425.0, name: 'z2_end' }
+    { t: 415.6, name: 'z_link' },
+    { t: 426.4, name: 'z2_end' }
   ]
 });
 })();

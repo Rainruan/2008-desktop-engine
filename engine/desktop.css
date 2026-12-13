@@ -201,9 +201,17 @@ html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
 #ctools .tb { display: flex; align-items: center; gap: 4px; font: 12px SimSun, serif; color: #16406e; }
 #ctools .tb img { width: 26px; height: 26px; }
 #ctools .tb .caret { font-size: 8px; color: #16406e; margin-left: 1px; }
-#cmain { display: flex; gap: 4px; padding: 3px 4px 2px; background: #eaf6ff; }
-#left-col { width: 356px; display: flex; flex-direction: column; }
-#log { height: 200px; background: #fff; border: 1px solid #7f9db9; padding: 4px 6px;
+/* D29：聊天窗是 flex 纵向布局，标题栏 24px / 底栏 ~26px 固定，
+   中间 .window-body 吃满剩下的高度——这样 #cmain 的百分比和 #log 的 flex:1 才有依据。 */
+.qwin.chrome-chat .window-body {
+  height: calc(100% - 52px); box-sizing: border-box;
+  display: flex; flex-direction: column; }
+#cmain { display: flex; gap: 4px; padding: 3px 4px 2px; background: #eaf6ff;
+  flex: 1; min-height: 0; }
+#left-col { width: 356px; display: flex; flex-direction: column; min-height: 0; }
+/* D29：原片记录区随窗口高度伸缩，旧版写死 200px——窗口再高记录区也不变，
+   多出来的空间全堆在输入框下面。改成 flex:1 吃掉剩余高度。 */
+#log { flex: 1; min-height: 0; background: #fff; border: 1px solid #7f9db9; padding: 4px 6px;
   font: 12px/1.55 SimSun, "宋体", serif; overflow: hidden; position: relative; }
 /* 聊天记录区顶部：对方头像 + 昵称 + QQ 号（真实版就在这个位置） */
 #loghead { display: flex; align-items: center; gap: 5px; padding-bottom: 3px; margin-bottom: 3px;
@@ -234,9 +242,12 @@ html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
 #inpbar .icons { display: flex; align-items: center; }
 #inpbar .icons img { width: 20px; height: 20px; margin: 0 2px; }
 #inpbar .icons .sep { width: 1px; height: 16px; background: #a9c2da; margin: 0 5px; }
-#chat-input { height: 66px; background: #fff; border: 1px solid #7f9db9; border-top: 0;
+/* D29 比例：原片输入区只占窗口约 1/4，记录区占六成。
+   旧值 66px 是"看着填的"，换到 420px 高的窗口里就把记录区挤出一大截。
+   58px + 图标行 24px ≈ 82px，420 高里记录区能留到 250px 左右。 */
+#chat-input { height: 52px; background: #fff; border: 1px solid #7f9db9; border-top: 0;
   padding: 2px 4px 3px 3px; font: 12px/19px SimSun, "宋体", serif; color: #000; }
-#inp { height: 66px; background: #fff; border: 1px solid #7f9db9; padding: 3px 5px;
+#inp { height: 52px; background: #fff; border: 1px solid #7f9db9; padding: 3px 5px;
   font: 12px/19px SimSun, "宋体", serif; color: #000; position: relative; }
 .caret { display: inline-block; width: 1px; height: 14px; background: #000; vertical-align: -2px; }
 /* 聊天记录容器：从上往下排，第一条在最上面（2008 版 QQ 就是这样，
@@ -422,6 +433,15 @@ html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
 .pg .board { background: #f2f7ff; border: 1px solid #b5cdea; padding: 4px 6px; margin-bottom: 4px; }
 .pg .board .t { color: #0000cc; text-decoration: underline; }
 .pg .board .m { color: #777; font-size: 11px; }
+
+/* ---------- 真实网页截图（engine/web-pages.js） ----------
+   整页 1024 宽的真图，1:1 显示不缩放——缩放会把 12px 宋体糊掉，
+   而"字是真的 12px"正是那个年代网页最直接的证据。 */
+.pg.shot { padding: 0; line-height: 0; }
+.pg.shot .shot { position: relative; }
+.pg.shot .shot img { display: block; -webkit-user-drag: none; }
+.pg.shot .hot { position: absolute; cursor: pointer; }
+.pg.shot .hot:hover { outline: 1px solid rgba(0,0,140,.35); }
 
 /* ---------- 2008 年网页皮肤 ----------
  * 依据当年真实页面还原：
@@ -794,13 +814,18 @@ html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
    压在开机上面（1300），连光标一起盖掉——片头切进来之前那一秒就是全黑。 */
 #black { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 1400;
   display: none; background: #000; pointer-events: none; }
+/* CRT 关机那一条白线：位置/尺寸由 renderAt 按时间算，这里只定样式 */
+#crtline { position: absolute; display: none; background: #f8f8f8;
+  box-shadow: 0 0 12px 3px rgba(255,255,255,.75); pointer-events: none; }
 
 /* ---------- 播放器控件（截图时隐藏） ---------- */
 #gate, #bar { position: fixed; left: 0; right: 0; background: #1c1c1c; color: #ddd; z-index: 2000; font: 13px/1.6 system-ui, sans-serif; }
 #gate { top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px; cursor: pointer; }
 #bar { bottom: 0; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; }
 #bar button { font: 12px system-ui; padding: 3px 10px; }
-#bar input[type=range] { flex: 1; }
+#bar input[type=range] { flex: 1; min-width: 40px; }
+#bar #jump-time { width: 84px; min-width: 0; padding: 3px 5px; font: 12px system-ui; }
+#bar #tt, #bar button { white-space: nowrap; }
 #bar span { font-variant-numeric: tabular-nums; }
 
 /* ============================================================
@@ -1416,3 +1441,5 @@ html, body { height: 100%; background: #0b0b0b; overflow: hidden; }
    和主面板 #qqlist .bud.off 用同一组参数，同一部片里不能两个状态 */
 #loghead img.off { filter: grayscale(1) brightness(1.18) contrast(.85); opacity: .55; }
 #loghead .hname.off { color: #8a8a8a; }
+/* 聊天窗右侧「对方形象」的大头像跟记录区那个同源，一起变灰/变彩 */
+#side .avatar img.peer-av.off { filter: grayscale(1) brightness(1.18) contrast(.85); opacity: .55; }

@@ -23,19 +23,24 @@ const eps = fs.readdirSync(EP_DIR).filter(f => /^ep[\w-]*\.js$/.test(f)).map(f =
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome' });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1080 } });
+  const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
   let bad = 0;
 
+  try {
   for (const ep of eps) {
     const file = 'file:///' + path.resolve(__dirname, '..', 'index.html').replace(/\\/g, '/') + '?ep=' + ep;
-    await page.goto(file);
-    await page.waitForTimeout(800);
     const errors = [];
     const onErr = e => errors.push(e.message);
     page.on('pageerror', onErr);
+    await page.goto(file);
+    await page.waitForFunction(() => window.__debug || document.querySelector('pre'), null, { timeout: 5000 });
     /* ep_winlab 这类是 lab.html 的零件台（挂 EP_LAB，不走 defineEpisode），跳过 */
     if (await page.evaluate(() => typeof window.__shot) !== 'function') {
       console.log(`\n[${ep}] 不是 index.html 的剧集，跳过`);
+      if (ep !== 'ep_winlab') {
+        console.log('  ! 未能启动剧集 ' + errors.join(' | '));
+        bad++;
+      }
       page.off('pageerror', onErr);
       continue;
     }
@@ -44,12 +49,17 @@ const eps = fs.readdirSync(EP_DIR).filter(f => /^ep[\w-]*\.js$/.test(f)).map(f =
     const res = await page.evaluate(() => {
       const D = window.__debug;
       const out = [];
+      const trackErrors = D.mouse.filter((p, i, points) =>
+        !Number.isFinite(p.t) || !Number.isFinite(p.x) || !Number.isFinite(p.y) ||
+        (i > 0 && p.t < points[i - 1].t)).length;
       for (const e of D.events) {
         if (e.kind !== 'click') continue;
-        window.renderAt(e.t + 0.02);
-        const n = document.getElementById(e.on);
+        // 先检查点击前的界面，链接跳转和关窗之后目标可能已经消失。
+        window.renderAt(Math.max(0, e.t - 0.0001));
+        const n = Array.from(document.querySelectorAll('[id]')).find(node =>
+          node.id === e.on && node.getClientRects().length > 0);
         if (!n) { out.push({ id: e.on, t: e.t, err: '元素不存在' }); continue; }
-        const pt = D.point(e.on, D.state(e.t + 0.02));
+        const pt = window.mouseAt(e.t);
         const r = n.getBoundingClientRect();
         const inside = pt.x >= r.left - 1 && pt.x <= r.right + 1 &&
                        pt.y >= r.top - 1 && pt.y <= r.bottom + 1;
@@ -69,21 +79,24 @@ const eps = fs.readdirSync(EP_DIR).filter(f => /^ep[\w-]*\.js$/.test(f)).map(f =
           dy: Math.round(pt.y - (r.top + r.height / 2))
         });
       }
-      return out;
+      return { clicks: out, trackErrors };
     });
 
-    const fails = res.filter(r => r.err || !r.inside || r.cover);
-    console.log(`\n[${ep}] 点击 ${res.length} 处，异常 ${fails.length} 处`);
+    const fails = res.clicks.filter(r => r.err || !r.inside || r.cover);
+    console.log(`\n[${ep}] 点击 ${res.clicks.length} 处，异常 ${fails.length} 处，轨迹异常 ${res.trackErrors} 处`);
     fails.forEach(f => {
       if (f.err) console.log(`  ✗ t=${f.t} ${f.id} ${f.err}`);
       else console.log(`  ✗ t=${f.t} ${f.id} 点(${f.pt}) 元素(${f.rect}) 偏(${f.dx},${f.dy})` +
                        (f.cover ? ` 被 ${f.cover} 盖住` : ''));
     });
     if (errors.length) { console.log('  ! 页面报错: ' + errors.join(' | ')); bad++; }
-    bad += fails.length;
+    bad += fails.length + res.trackErrors;
     page.off('pageerror', onErr);
   }
 
-  await browser.close();
+  } finally {
+    await browser.close();
+  }
   console.log(bad === 0 ? '\n全部点得准。\n' : `\n共 ${bad} 处要修。\n`);
-})();
+  process.exitCode = bad > 0 ? 1 : 0;
+})().catch(error => { console.error(error); process.exitCode = 1; });

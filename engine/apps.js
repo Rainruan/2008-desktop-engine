@@ -20,6 +20,18 @@
 var ICON = 'assets/icons/';
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
+/* 好友在线状态是 t 的纯函数：剧本写 statusStates:[{t,key,status}]
+   就能让某个好友在某一秒由灰变彩（或反过来）。
+   不能写成"事件发生时改一下 DOM"——逐帧截图可跳帧、可倒着渲，
+   状态必须每次从时刻 t 重算。status 取值：'on' / 'off'。 */
+function statusAt(states, key, t, fallback) {
+  var s = fallback || 'on';
+  (states || []).forEach(function (x) {
+    if (x.key === key && x.t <= t) s = x.status;
+  });
+  return s;
+}
+
 /* ---------- OO 聊天窗（按 QQ2008 真实截图还原结构） ----------
  * 依据 临时/参考截图/08-software-inside/06-qq-chat-tabs-qqshow-984x772.jpg
  *   顶部是「聊天 / 娱乐 / 应用 / 工具」四个标签页（不是菜单文字）；
@@ -30,6 +42,7 @@ function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').re
 function chat(o) {
   o = o || {};
   var peer = o.peer || {}, me = o.me || {};
+  var peerKey = peer.key, statusStates = o.statusStates || [];
   var tb = function (img, label, caret) {
     return '<div class="tb"><img src="' + ICON + img + '">' + esc(label) +
            (caret ? '<span class="caret">▼</span>' : '') + '</div>';
@@ -72,7 +85,7 @@ function chat(o) {
     '</div>' +
     '<div id="side">' +
       '<div class="panel"><h4>对方形象</h4>' +
-        '<div class="avatar"><img src="' + (peer.avatar || ICON + 'qq.png') + '"></div></div>' +
+        '<div class="avatar"><img class="peer-av" src="' + (peer.avatar || ICON + 'qq.png') + '"></div></div>' +
       '<div class="panel"><h4>我的形象 <em>VIP</em></h4>' +
         '<div class="avatar"><img src="' + (me.avatar || ICON + 'qq.png') + '"></div></div>' +
     '</div></div>' +
@@ -90,8 +103,27 @@ function chat(o) {
     /* QQ 自绘淡蓝标题栏，不是 XP Luna（见 desktop.css .chrome-chat） */
     cls: 'chrome-chat',
     w: o.w || 562,
+    /* 原片 QQ2008 对话框约 562×420：记录区占六成，输入+工具栏占四成。
+       不给 h 时引擎按内容撑，记录区只剩一条——D29 就是这个问题。 */
+    h: o.h,
     html: html,
-    handles: { 'chat-msgs': true, 'chat-input': true, 'chat-send': true }
+    handles: { 'chat-msgs': true, 'chat-input': true, 'chat-send': true },
+    /* 聊天窗里对方的头像也得跟着在线状态走。
+       同一个剧本里面板亮着、聊天窗灰着是最容易被一眼看穿的错。
+       this.el 是引擎挂在 WINS[k] 上的窗口节点——两个私聊窗
+       （chat / kt）都用了 #loghead 这套 id，必须限定在本窗内找。 */
+    frame: function (t) {
+      if (!peerKey || !this || !this.el) return;
+      var off = statusAt(statusStates, peerKey, t, peer.status) === 'off';
+      if (this._peerOff === off) return;
+      this._peerOff = off;
+      var av = this.el.querySelector('#loghead img');
+      var nm = this.el.querySelector('#loghead .hname');
+      var side = this.el.querySelector('#side .peer-av');
+      if (av) av.classList.toggle('off', off);
+      if (nm) nm.classList.toggle('off', off);
+      if (side) side.classList.toggle('off', off);
+    }
   };
 }
 
@@ -189,7 +221,7 @@ function browser(o) {
   };
   var pages = '';
   (o.pages || []).forEach(function (p) {
-    pages += '<div class="pg" data-url="' + esc(p.url) + '">' + p.html + '</div>';
+    pages += '<div class="pg' + (p.shot ? ' shot' : '') + '" data-url="' + esc(p.url) + '">' + p.html + '</div>';
   });
 
   /* 一个菜单项：label + 左侧勾位 + 右侧子菜单箭头。
@@ -299,14 +331,19 @@ function panel(o) {
   sideIcons.forEach(function (s) { side += '<img src="' + ICON + s + '">'; });
 
   var list = '';
-  (o.groups || []).forEach(function (g) {
+  var groups = o.groups || [];
+  groups.forEach(function (g, gi) {
     var mem = g.members || [];
     /* 组标题的 (a/b) 是「在线 / 全部」，不是「已展开 / 全部」。
-       原片里 "兄弟们 (4/5)" 就是一个灰着，这数字本身会说话。 */
+       原片里 "兄弟们 (4/5)" 就是一个灰着，这数字本身会说话。
+       计数放进 span 里，逐帧更新时别把前面那张文件夹图标冲掉。 */
     var online = 0;
-    mem.forEach(function (m) { if ((m.status || 'online') !== 'off') online++; });
+    mem.forEach(function (m) {
+      if (statusAt(o.statusStates, m.key, 0, m.status) !== 'off') online++;
+    });
     list += '<div class="grp"><img src="' + ICON + (g.open ? 'folder.png' : 'folder.png') + '">' +
-            esc(g.name) + ' (' + online + '/' + (g.total === undefined ? mem.length : g.total) + ')</div>';
+            '<span id="grp-' + gi + '">' + esc(g.name) + ' (' + online + '/' +
+            (g.total === undefined ? mem.length : g.total) + ')</span></div>';
     mem.forEach(function (m) {
       /* 行里不再挂状态小图标：2008 版的好友列表本来就没有这一列
          （对照 原片参照帧/crop_qq.jpg），离线只靠头像变灰 + 名字变灰。
@@ -346,7 +383,28 @@ function panel(o) {
     cls: 'chrome-rtx',
     w: o.w || 204,
     html: html,
-    handles: handles
+    handles: handles,
+    /* 面板状态按 t 重算：243s 小雨上线，那一行从灰变彩，
+       组标题的 (0/1) 同时跳成 (1/1)。没变化就不写 DOM。 */
+    frame: function (t) {
+      if (!this || !this.el) return;
+      var changed = this._budOff || (this._budOff = {});
+      groups.forEach(function (g, gi) {
+        var online = 0;
+        (g.members || []).forEach(function (m) {
+          var off = statusAt(o.statusStates, m.key, t, m.status) === 'off';
+          if (!off) online++;
+          if (changed[m.key] === off) return;
+          changed[m.key] = off;
+          var row = document.getElementById('bud-' + m.key);
+          if (row) row.classList.toggle('off', off);
+        });
+        var span = document.getElementById('grp-' + gi);
+        var txt = g.name + ' (' + online + '/' +
+                  (g.total === undefined ? (g.members || []).length : g.total) + ')';
+        if (span && span.textContent !== txt) span.textContent = txt;
+      });
+    }
   };
 }
 
@@ -423,9 +481,11 @@ function ttSpectrum(cv, seed, pos) {
     var h = Math.max(2, Math.min(H, v * H));
     var x = i * (bw + gap);
     var g = ctx.createLinearGradient(0, H - h, 0, H);
-    g.addColorStop(0, 'rgba(150,232,255,0.98)');
-    g.addColorStop(0.45, 'rgba(64,206,236,0.98)');
-    g.addColorStop(1, 'rgba(26,146,190,0.96)');
+    /* D29：原来这三档偏青绿（尤其中间那档 64,206,236），
+       原片千千频谱是深蓝，改成蓝阶，别让播放器看起来像 Winamp 绿色皮肤。 */
+    g.addColorStop(0, 'rgba(126,196,255,0.98)');
+    g.addColorStop(0.45, 'rgba(46,130,214,0.98)');
+    g.addColorStop(1, 'rgba(18,72,150,0.96)');
     ctx.fillStyle = g;
     ctx.fillRect(x, H - h, bw, h);
   }
@@ -459,7 +519,7 @@ function ttplayer(o) {
       '<i class="tt-hot" id="tt-prev"></i>' +
       '<i class="tt-hot" id="tt-stop"></i>' +
       '<i class="tt-hot" id="tt-min"></i>' +
-      '<i class="tt-hot" id="tt-x"></i>' +
+      '<i class="tt-hot" id="tt-x" data-close="tt"></i>' +
     '</div>';
 
   return {
@@ -822,9 +882,11 @@ function ttlrc(o) {
       '<div id="lrc-ft"><span id="lrc-song">' + esc(o.song || '') + '</span></div>' +
     '</div>';
   return {
-    title: '千千静聆 - 歌词',
+    title: '千千静听 - 歌词',
     icon: ICON + 'ttplayer.png',
     cls: 'chrome-tt chrome-lrc',
+    /* 歌词秀和列表一样是主窗的附属窗：任务栏只该有一个"千千静听"按钮 */
+    noTask: true,
     w: w, h: h,
     html: html,
     frame: function (t) {

@@ -17,6 +17,7 @@
 <script src="engine/acts.js"></script>
 <script src="episodes/vocab-chat.js"></script>
 <script src="engine/desktop.js"></script>
+<script src="engine/web-pages.js"></script>
 <script src="engine/apps.js"></script>
 <script src="engine/windows.js"></script>
 <script>
@@ -30,7 +31,14 @@
     var cfg = window.EPISODES[ep];
     if (!cfg) { document.body.innerHTML = '<pre>没有这一集：' + ep + '</pre>'; return; }
     IME.load(window.IME_DICT);        /* 通用拼音索引：剧本只写字，不再写词典 */
-    DesktopEngine.start(cfg);
+    try {
+      DesktopEngine.start(cfg);
+    } catch (error) {
+      var message = document.createElement('pre');
+      message.textContent = '剧本无法执行\n' + error.message;
+      document.body.replaceChildren(message);
+      throw error;
+    }
   };
   s.onerror = function () { document.body.innerHTML = '<pre>加载不了 episodes/' + ep + '.js</pre>'; };
   document.body.appendChild(s);
